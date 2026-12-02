@@ -1,0 +1,29 @@
+# BLECA AI MVP
+
+BLECA AI is a learning platform with personalized roadmaps, course content, and
+an AI tutor. See [DEPLOY.md](DEPLOY.md) to get running and
+[docs/AI_AGENT_GUIDE.md](docs/AI_AGENT_GUIDE.md) for the AI agent architecture.
+
+## Learner features
+
+- Complete a learner profile and placement assessment.
+- Generate a personalized learning roadmap and enroll in published courses.
+- Read course lessons and track lesson completion.
+- Take instructor-authored course quizzes. Course completion is recorded after
+  all lessons are complete and the learner meets the quiz pass mark.
+- Ask the AI tutor questions grounded in approved course materials.
+
+## Staff features
+
+- Instructors and admins can author draft courses, modules, lessons, course
+  quizzes, and upload course PDFs.
+- Admins can publish courses and manage user roles.
+
+## Local setup
+
+For local setup, install PostgreSQL, create a private `bleca_ai` database and
+`bleca_ai_app` login, then set `DATABASE_URL` in `backend/.env`. Run
+`scripts/local-db.ps1 -IncludeDemoSeed` to create the schema and demo content.
+Supabase remains the sign-in provider and private PDF store; application data
+uses PostgreSQL directly. See [backend/README.md](backend/README.md) and
+[DEPLOY.md](DEPLOY.md) for setup and service commands.

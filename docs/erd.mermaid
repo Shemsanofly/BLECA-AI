@@ -1,0 +1,49 @@
+erDiagram
+  PROFILES ||--o{ USER_ROLES : has
+  PROFILES ||--o| LEARNER_PROFILES : is
+  PROFILES ||--o| MENTOR_PROFILES : is
+  MENTOR_PROFILES ||--o{ MENTOR_AVAILABILITY : sets
+
+  COURSES ||--o{ MODULES : contains
+  MODULES ||--o{ LESSONS : contains
+  COURSES ||--o{ LEARNING_MATERIALS : has
+  LEARNING_MATERIALS ||--o{ MATERIAL_CHUNKS : "embedded as"
+  COURSES }o--o{ SKILLS : teaches
+  COURSES }o--o{ COURSES : "prerequisite of"
+  SKILLS }o--o{ SKILLS : "prerequisite of"
+
+  PROFILES ||--o{ ENROLLMENTS : enrols
+  COURSES ||--o{ ENROLLMENTS : has
+  PROFILES ||--o{ LESSON_PROGRESS : completes
+  LESSONS ||--o{ LESSON_PROGRESS : tracked
+
+  COURSES ||--o{ ASSESSMENTS : has
+  ASSESSMENTS ||--o{ ASSESSMENT_QUESTIONS : has
+  ASSESSMENTS ||--o{ ASSESSMENT_ATTEMPTS : attempted
+  PROFILES ||--o{ ASSESSMENT_ATTEMPTS : takes
+  PROFILES ||--o{ LEARNER_SKILLS : demonstrates
+  SKILLS ||--o{ LEARNER_SKILLS : measured
+
+  PROFILES ||--o{ ROADMAPS : receives
+  ROADMAPS ||--o{ ROADMAP_ITEMS : lists
+  COURSES ||--o{ ROADMAP_ITEMS : recommended
+  PROFILES ||--o{ PROJECTS : builds
+
+  PROFILES ||--o{ MENTOR_ASSIGNMENTS : learner
+  MENTOR_PROFILES ||--o{ MENTOR_ASSIGNMENTS : mentor
+  MENTOR_ASSIGNMENTS ||--o{ MENTOR_SESSIONS : holds
+
+  OPPORTUNITIES ||--o{ OPPORTUNITY_MATCHES : matched
+  PROFILES ||--o{ OPPORTUNITY_MATCHES : receives
+  OPPORTUNITIES ||--o{ APPLICATIONS : for
+  PROFILES ||--o{ APPLICATIONS : submits
+
+  COURSES ||--o| CERTIFICATE_RULES : governed
+  PROFILES ||--o{ CERTIFICATES : earns
+  COURSES ||--o{ CERTIFICATES : for
+
+  PROFILES ||--o{ AI_AGENT_RUNS : triggers
+  AI_AGENT_RUNS ||--o{ ROADMAPS : generated
+  PROFILES ||--o{ TUTOR_CONVERSATIONS : starts
+  TUTOR_CONVERSATIONS ||--o{ TUTOR_MESSAGES : contains
+  PROFILES ||--o{ AUDIT_LOG : acts

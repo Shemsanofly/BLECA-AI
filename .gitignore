@@ -1,0 +1,19 @@
+# Secrets and local environment settings
+**/.env*
+!**/.env.example
+
+# Dependencies and generated output
+**/node_modules/
+**/.next/
+**/__pycache__/
+**/*.py[cod]
+**/.pytest_cache/
+**/.venv/
+**/venv/
+**/dist/
+**/build/
+
+# Local agent progress and editor/OS files
+.superpowers/
+.DS_Store
+Thumbs.db
