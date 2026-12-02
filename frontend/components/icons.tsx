@@ -41,7 +41,7 @@ export function Logo({ className = "" }: { className?: string }) {
       <span className="flex h-8 w-8 items-center justify-center rounded-lg bg-gradient-to-br from-brand-500 to-brand-700 text-white shadow-sm">
         <SparklesIcon size={18} />
       </span>
-      <span>BLECA <span className="text-brand-600">AI</span></span>
+      <span>BLECA <span className="text-brand-700">AI</span></span>
     </span>
   );
 }

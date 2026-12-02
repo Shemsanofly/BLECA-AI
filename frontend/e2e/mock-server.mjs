@@ -8,6 +8,7 @@ const PASSWORD = "password123";
 const USERS = {
   "learner@example.org": { id: "11111111-1111-4111-8111-111111111111", token: "learner-token", name: "Amina Juma", roles: ["learner"] },
   "admin@example.org": { id: "22222222-2222-4222-8222-222222222222", token: "admin-token", name: "Admin User", roles: ["admin"] },
+  "mentor@example.org": { id: "44444444-4444-4444-8444-444444444444", token: "mentor-token", name: "Neema Mentor", roles: ["mentor"] },
 };
 const byToken = (token) => Object.entries(USERS).find(([, u]) => u.token === token || `${u.token}-refresh` === token);
 
@@ -32,7 +33,20 @@ function reset() {
       { id: USERS["learner@example.org"].id, full_name: "Amina Juma", email: "learner@example.org", roles: ["learner"] },
       { id: USERS["admin@example.org"].id, full_name: "Admin User", email: "admin@example.org", roles: ["admin"] },
       { id: "33333333-3333-4333-8333-333333333333", full_name: "Baraka Mushi", email: "baraka@example.org", roles: ["learner"] },
+      { id: USERS["mentor@example.org"].id, full_name: "Neema Mentor", email: "mentor@example.org", roles: ["mentor"] },
     ],
+    reviews: [{
+      id: "55555555-5555-4555-8555-555555555555", learner_name: "Amina Juma", assessment_title: "Placement assessment",
+      assessment_type: "placement", score: 25, submitted_at: "2026-12-01T09:00:00Z", reviewed_at: null, needs_review: true,
+      questions: [
+        { id: "q1", type: "mcq", prompt: "What does HTML stand for?", points: 1, skill: "Web", answer: "a", reference_answer: null, grade: { points: 1, max: 1, source: "auto", comment: null } },
+        { id: "q2", type: "short", prompt: "Explain what a loop does.", points: 3, skill: "Python", answer: "It repeats code many times.", reference_answer: "Runs a block of code repeatedly", grade: { points: 0, max: 3, source: "pending", comment: null } },
+      ],
+    }],
+    mentorProfile: { user_id: USERS["mentor@example.org"].id, bio: "I build websites.", expertise: ["web", "javascript"], capacity: 3, is_active: true },
+    mentorships: [],
+    sessions: [],
+    certificates: [{ code: "BLECA-ABCD-EFGH-JKLM-NPQR", status: "issued", issued_at: "2026-11-20T10:00:00Z", course_id: "c2", course_title: "Web Development Basics", learner_name: "Amina Juma" }],
     adminCourse: {
       id: "ac1", title: "Data Basics", description: "Draft course", level: "beginner", language: "en", status: "draft", created_by: null,
       modules: [
@@ -119,6 +133,11 @@ const server = http.createServer(async (req, res) => {
 
   // ---- API ----
   if (!path.startsWith("/api/v1/")) return send(404, { detail: "Not found" });
+  const verify = path.match(/^\/api\/v1\/certificates\/verify\/([\w-]+)$/);
+  if (verify) {
+    const c = db.certificates.find((x) => x.code === verify[1].toUpperCase());
+    return c ? send(200, c) : send(404, { detail: "No certificate has this code." });
+  }
   if (!account) return send(401, { detail: "Missing bearer token" });
   const [email, user] = account;
   const isAdmin = user.roles.includes("admin");
@@ -162,8 +181,77 @@ const server = http.createServer(async (req, res) => {
     return send(200, { id: conv.id, course_id: conv.course_id, course_title: null, messages: conv.messages });
   }
 
+  // ---- Certificates (verify is public, handled above) ----
+  if (p === "/learner/certificates") return send(200, db.certificates.filter((c) => c.status === "issued"));
+
+  // ---- Mentoring ----
+  const mentorUser = USERS["mentor@example.org"];
+  const describe = (m) => ({ ...m, learner_name: "Amina Juma", mentor_name: mentorUser.name });
+  if (p === "/learner/mentor") {
+    const m = db.mentorships.find((x) => x.status === "active");
+    return send(200, { mentor: m ? { assignment_id: m.id, started_at: m.started_at, mentor_id: mentorUser.id, full_name: mentorUser.name,
+      email: "mentor@example.org", bio: db.mentorProfile.bio, expertise: db.mentorProfile.expertise,
+      sessions: db.sessions.filter((x) => x.assignment_id === m.id) } : null });
+  }
+  if (p === "/mentor/profile") {
+    if (!user.roles.includes("mentor")) return send(403, { detail: "Insufficient permissions" });
+    if (req.method === "PUT") Object.assign(db.mentorProfile, body);
+    return send(200, db.mentorProfile);
+  }
+  if (p === "/mentor/mentees") return send(200, db.mentorships.filter((m) => m.status === "active").map((m) => ({
+    assignment_id: m.id, started_at: m.started_at, learner_id: m.learner_id, full_name: "Amina Juma", email: "learner@example.org",
+    goals: "Get a web developer job", interests: ["web"], courses_active: 1, courses_completed: 1,
+    sessions: db.sessions.filter((x) => x.assignment_id === m.id) })));
+  if ((m = p.match(/^\/mentor\/assignments\/([\w-]+)\/sessions$/))) {
+    const session = { id: `s${db.sessions.length + 1}`, assignment_id: m[1], scheduled_at: body.scheduled_at, notes: body.notes || null };
+    db.sessions.unshift(session);
+    return send(201, session);
+  }
+  if ((m = p.match(/^\/mentoring\/assignments\/([\w-]+)\/end$/))) {
+    const found = db.mentorships.find((x) => x.id === m[1]);
+    if (found) found.status = "ended";
+    return send(204);
+  }
+
+  // ---- Reviews (admins and instructors) ----
+  if (p.startsWith("/reviews/") && !isAdmin) return send(403, { detail: "Insufficient permissions" });
+  if (p === "/reviews/attempts") {
+    const pending = url.searchParams.get("status") !== "reviewed";
+    return send(200, db.reviews.filter((r) => r.needs_review === pending).map(({ questions, ...r }) => r));
+  }
+  if ((m = p.match(/^\/reviews\/attempts\/([\w-]+)$/))) {
+    const r = db.reviews.find((x) => x.id === m[1]);
+    if (!r) return send(404, { detail: "Attempt not found." });
+    if (req.method === "POST") {
+      for (const [qid, g] of Object.entries(body.grades)) {
+        const q = r.questions.find((x) => x.id === qid);
+        q.grade = { points: g.points, max: q.points, source: "staff", comment: g.comment };
+      }
+      const got = r.questions.reduce((a, q) => a + (q.grade?.points || 0), 0), max = r.questions.reduce((a, q) => a + q.points, 0);
+      Object.assign(r, { score: Math.round(1000 * got / max) / 10, needs_review: false, reviewed_at: new Date().toISOString() });
+    }
+    return send(200, r);
+  }
+
   // ---- Admin ----
   if (p.startsWith("/admin/") && !isAdmin) return send(403, { detail: "Insufficient permissions" });
+  if (p === "/admin/mentoring/assignments") {
+    if (req.method === "POST") {
+      const created = { id: `ma${db.mentorships.length + 1}`, status: "active", started_at: new Date().toISOString(), learner_id: body.learner_id, mentor_id: body.mentor_id };
+      db.mentorships.push(created);
+      return send(201, created);
+    }
+    return send(200, db.mentorships.filter((x) => x.status === "active").map(describe));
+  }
+  if ((m = p.match(/^\/admin\/mentoring\/learners\/([\w-]+)\/suggestions$/)))
+    return send(200, [{ mentor_id: mentorUser.id, full_name: mentorUser.name, bio: db.mentorProfile.bio, expertise: db.mentorProfile.expertise,
+      active_mentees: db.mentorships.filter((x) => x.status === "active").length, capacity: db.mentorProfile.capacity, match_score: 50 }]);
+  if (p === "/admin/certificates") return send(200, db.certificates);
+  if ((m = p.match(/^\/admin\/certificates\/([\w-]+)\/(revoke|reinstate)$/))) {
+    const c = db.certificates.find((x) => x.code === m[1]);
+    c.status = m[2] === "revoke" ? "revoked" : "issued";
+    return send(200, c);
+  }
   if (p === "/admin/users") {
     const q = (url.searchParams.get("q") || "").toLowerCase();
     return send(200, db.people.filter((u) => u.email.includes(q) || u.full_name.toLowerCase().includes(q)));

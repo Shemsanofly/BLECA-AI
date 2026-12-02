@@ -1,18 +1,20 @@
 "use client";
 import Link from "next/link";
 import { useT } from "@/lib/i18n";
+import { useTitle } from "@/lib/use-title";
 import { Logo } from "./icons";
 import { LanguageToggle } from "./language-toggle";
 
 export function AuthShell({ title, subtitle, children, footer }: { title: string; subtitle?: string; children: React.ReactNode; footer?: React.ReactNode }) {
   const { t } = useT();
+  useTitle(title);
   return (
     <div className="flex min-h-screen flex-col bg-gradient-to-b from-brand-50 via-slate-50 to-slate-50">
       <header className="mx-auto flex w-full max-w-5xl items-center justify-between px-4 py-4">
         <Link href="/" aria-label="BLECA AI"><Logo /></Link>
         <LanguageToggle />
       </header>
-      <main className="mx-auto flex w-full max-w-md flex-1 flex-col justify-center gap-5 px-4 pb-12">
+      <main id="main" className="mx-auto flex w-full max-w-md flex-1 flex-col justify-center gap-5 px-4 pb-12">
         <div className="text-center">
           <h1 className="text-2xl font-bold tracking-tight">{title}</h1>
           <p className="mt-1 text-sm text-slate-600">{subtitle ?? t("tagline")}</p>

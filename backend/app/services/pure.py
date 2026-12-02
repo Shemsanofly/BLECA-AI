@@ -118,3 +118,47 @@ def grade_objective(q: dict, answer) -> float:
 def level_from_pct(pct: float) -> int:
     """Map 0-100 percent to a 0-5 competency level."""
     return max(0, min(5, int(pct / 100 * 5 + 0.5)))
+
+
+def score_attempt(questions: list[dict], answers: dict, written_grades: dict[str, dict]) -> dict:
+    """Score an attempt. Objective questions are graded here; written (short/code) answers
+    take their points from written_grades ({question_id: {"points", "source", "comment"}}),
+    clamped to the question's maximum. Returns the percentage, per-question grades,
+    per-skill totals, and whether any written answer is still ungraded."""
+    total = got = 0.0
+    grades: dict[str, dict] = {}
+    skills: dict[str, dict] = {}
+    needs_review = False
+    for q in questions:
+        maximum = float(q["points"])
+        if q["type"] in ("mcq", "multi"):
+            earned = grade_objective(q, answers.get(q["id"]))
+            grades[q["id"]] = {"points": earned, "max": maximum, "source": "auto", "comment": None}
+        else:
+            given = written_grades.get(q["id"])
+            if given is None:
+                needs_review = True
+                earned = 0.0
+                grades[q["id"]] = {"points": 0.0, "max": maximum, "source": "pending", "comment": None}
+            else:
+                earned = min(max(float(given["points"]), 0.0), maximum)
+                grades[q["id"]] = {"points": earned, "max": maximum, "source": given.get("source", "ai"),
+                                   "comment": given.get("comment")}
+        total += maximum
+        got += earned
+        if q.get("skill_id"):
+            entry = skills.setdefault(q["skill_id"], {"skill": (q.get("skills") or {}).get("name", ""),
+                                                      "tot": 0.0, "got": 0.0})
+            entry["tot"] += maximum
+            entry["got"] += earned
+    pct = round(100 * got / total, 2) if total else 0.0
+    return {"percent": pct, "grades": grades, "skills": skills, "needs_review": needs_review}
+
+
+def skill_levels(skills: dict[str, dict]) -> list[dict]:
+    """Per-skill percentage and 0-5 level from score_attempt's skill totals."""
+    out = []
+    for skill_id, s in skills.items():
+        pct = round(100 * s["got"] / s["tot"], 1) if s["tot"] else 0.0
+        out.append({"skill_id": skill_id, "skill": s["skill"], "percent": pct, "level": level_from_pct(pct)})
+    return sorted(out, key=lambda r: r["percent"])

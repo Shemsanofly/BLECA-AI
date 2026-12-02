@@ -28,3 +28,14 @@ export interface TutorConversationDetail { id: string; course_id: string | null;
 
 export type Role = "admin" | "instructor" | "mentor" | "learner";
 export interface UserSummary { id: string; full_name: string | null; email: string | null; roles: Role[] }
+export interface WrittenGrade { points: number; max: number; source: "auto" | "ai" | "staff" | "pending"; comment: string | null }
+export interface ReviewSummary { id: string; learner_name: string; assessment_title: string; assessment_type: string | null; score: number | null; submitted_at: string; reviewed_at: string | null; needs_review: boolean }
+export interface ReviewQuestion { id: string; type: "mcq" | "multi" | "short" | "code"; prompt: string; points: number; skill: string | null; answer: unknown; reference_answer: unknown; grade: WrittenGrade | null }
+export interface ReviewDetail extends ReviewSummary { questions: ReviewQuestion[] }
+export interface MentorSession { id: string; assignment_id: string; scheduled_at: string; notes: string | null }
+export interface MentorProfile { user_id: string; bio: string | null; expertise: string[]; capacity: number; is_active: boolean }
+export interface Mentee { assignment_id: string; started_at: string | null; learner_id: string; full_name: string; email: string | null; goals: string | null; interests: string[]; courses_active: number; courses_completed: number; sessions: MentorSession[] }
+export interface MyMentor { assignment_id: string; started_at: string | null; mentor_id: string; full_name: string; email: string | null; bio: string; expertise: string[]; sessions: MentorSession[] }
+export interface MentorSuggestion { mentor_id: string; full_name: string; bio: string; expertise: string[]; active_mentees: number; capacity: number; match_score: number }
+export interface Mentorship { id: string; status: string; started_at: string | null; learner_id: string; learner_name: string; mentor_id: string; mentor_name: string }
+export interface Certificate { code: string; status: "issued" | "revoked"; issued_at: string | null; course_id: string; course_title: string; learner_name: string }

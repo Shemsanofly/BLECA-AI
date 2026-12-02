@@ -1,7 +1,7 @@
 "use client";
 import { useState } from "react";
 import { useT } from "@/lib/i18n";
-import { Markdown } from "./markdown";
+import { Markdown } from "./markdown-lazy";
 import { Textarea } from "./ui";
 
 type Props = Omit<React.TextareaHTMLAttributes<HTMLTextAreaElement>, "value" | "onChange"> & {

@@ -1,0 +1,71 @@
+import AxeBuilder from "@axe-core/playwright";
+import type { Page } from "@playwright/test";
+import { expect, logIn, test } from "./helpers";
+
+/** Fail on any WCAG 2.1 A/AA violation axe can detect automatically. */
+async function audit(page: Page, label: string) {
+  await page.waitForLoadState("networkidle");
+  const { violations } = await new AxeBuilder({ page }).withTags(["wcag2a", "wcag2aa", "wcag21a", "wcag21aa"]).analyze();
+  const summary = violations.map((v) => `${v.id} (${v.impact}): ${v.help}\n    ${v.nodes.slice(0, 3).map((n) => n.target.join(" ")).join("\n    ")}`);
+  expect(summary, `${label} has accessibility violations`).toEqual([]);
+}
+
+test("public pages", async ({ page }) => {
+  for (const path of ["/", "/login", "/signup", "/forgot-password", "/verify", "/verify/BLECA-ABCD-EFGH-JKLM-NPQR", "/offline"]) {
+    await page.goto(path);
+    await audit(page, path);
+  }
+});
+
+test("learner pages", async ({ page }) => {
+  await logIn(page, "learner");
+  await expect(page).toHaveURL(/\/dashboard$/);
+  for (const path of ["/dashboard", "/courses", "/courses/c1", "/roadmap", "/onboarding", "/certificates/BLECA-ABCD-EFGH-JKLM-NPQR"]) {
+    await page.goto(path);
+    await audit(page, path);
+  }
+  await page.goto("/courses/c1/assessment");
+  await page.getByRole("button", { name: "Start" }).click();
+  await audit(page, "course quiz");
+  await page.goto("/tutor");
+  await page.getByLabel("Ask a question…").fill("What is a variable?");
+  await page.getByLabel("Ask a question…").press("Enter");
+  await expect(page.getByText("Python handbook")).toBeVisible();
+  await audit(page, "tutor with an answer");
+});
+
+test("staff and mentor pages", async ({ page, context }) => {
+  await logIn(page, "admin");
+  await expect(page).toHaveURL(/\/dashboard$/);
+  for (const path of ["/admin", "/admin/reviews", "/admin/reviews/55555555-5555-4555-8555-555555555555", "/admin/mentoring", "/admin/certificates"]) {
+    await page.goto(path);
+    await audit(page, path);
+  }
+  await page.goto("/admin");
+  await page.getByPlaceholder("Email or name").fill("example.org");
+  await expect(page.getByText("baraka@example.org")).toBeVisible();
+  await audit(page, "role search results");
+  await page.goto("/admin/courses");
+  await page.getByRole("button", { name: /Data Basics/ }).click();
+  await expect(page.getByLabel("Module title", { exact: true }).first()).toBeVisible();
+  await audit(page, "course editor");
+
+  await context.clearCookies();
+  await logIn(page, "mentor");
+  await expect(page).toHaveURL(/\/dashboard$/);
+  await page.goto("/mentor");
+  await audit(page, "/mentor");
+});
+
+test("keyboard users can skip to the content and pages have their own titles", async ({ page, browserName }) => {
+  test.skip(browserName !== "chromium");
+  await logIn(page, "learner");
+  await expect(page).toHaveURL(/\/dashboard$/);
+  await page.goto("/courses");
+  await expect(page).toHaveTitle("Courses · BLECA AI");
+  await page.keyboard.press("Tab");
+  const skip = page.getByRole("link", { name: "Skip to main content" });
+  await expect(skip).toBeFocused();
+  await page.keyboard.press("Enter");
+  await expect(page).toHaveURL(/#main$/);
+});

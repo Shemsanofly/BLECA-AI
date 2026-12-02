@@ -16,6 +16,10 @@ an AI tutor. See [DEPLOY.md](DEPLOY.md) to get running and
   or deleted.
 - Lessons and tutor replies support Markdown formatting.
 - Reset a forgotten password by email.
+- See their mentor and upcoming mentoring sessions.
+- Earn a certificate when a course is complete, print it, and share a link anyone
+  can use to verify it.
+- Install the app on a phone; recently visited pages open without a connection.
 
 ## Staff features
 
@@ -25,6 +29,9 @@ an AI tutor. See [DEPLOY.md](DEPLOY.md) to get running and
   before unsaved changes are lost.
 - Admins can publish, archive and restore courses, and find people by email or
   name to add or remove their roles.
+- Admins and instructors grade written assessment answers the AI could not mark.
+- Admins assign mentors to learners and can revoke certificates. Mentors keep a
+  profile, see their mentees' progress, and log sessions.
 
 ## Local setup
 

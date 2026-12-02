@@ -77,7 +77,7 @@ export default function RoadmapPage() {
                 const isEnrolled = enrolled.has(it.courses.id);
                 return (
                   <li key={it.courses.id} className="relative">
-                    <span className={`absolute -left-[37px] top-4 flex h-7 w-7 items-center justify-center rounded-full text-xs font-bold ring-4 ring-slate-50 ${isEnrolled ? "bg-brand-600 text-white" : "bg-white text-brand-700 border-2 border-brand-300"}`}>
+                    <span className={`absolute -left-[37px] top-4 flex h-7 w-7 items-center justify-center rounded-full text-xs font-bold ring-4 ring-slate-50 ${isEnrolled ? "bg-brand-700 text-white" : "bg-white text-brand-700 border-2 border-brand-300"}`}>
                       {isEnrolled ? <CheckIcon size={14} /> : it.position}
                     </span>
                     <Card className="space-y-3">

@@ -15,7 +15,7 @@ export default defineConfig({
   use: { baseURL: `http://localhost:${APP_PORT}`, trace: "off" },
   projects: [
     { name: "desktop", use: { ...devices["Desktop Chrome"] } },
-    { name: "mobile", use: { ...devices["Pixel 7"] }, testMatch: /learner\.spec\.ts/ },
+    { name: "mobile", use: { ...devices["Pixel 7"] }, testMatch: /(learner|a11y)\.spec\.ts/ },
   ],
   webServer: [
     { command: "node e2e/mock-server.mjs", port: MOCK_PORT, reuseExistingServer: !process.env.CI },

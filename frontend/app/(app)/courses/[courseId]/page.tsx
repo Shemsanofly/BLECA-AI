@@ -5,9 +5,9 @@ import { useCallback, useEffect, useState } from "react";
 import { useParams } from "next/navigation";
 import { api, post } from "@/lib/api";
 import { useT } from "@/lib/i18n";
-import type { CourseDetail } from "@/lib/types";
+import type { Certificate, CourseDetail } from "@/lib/types";
 import { ArrowLeftIcon, CheckIcon, ChevronDownIcon, ClipboardIcon, TrophyIcon } from "@/components/icons";
-import { Markdown } from "@/components/markdown";
+import { Markdown } from "@/components/markdown-lazy";
 import { Alert, Badge, Button, ButtonLink, Card, EmptyState, ErrorText, PageSkeleton, ProgressBar } from "@/components/ui";
 
 export default function CourseDetailPage() {
@@ -16,6 +16,7 @@ export default function CourseDetailPage() {
   const [course, setCourse] = useState<CourseDetail | null>(null);
   const [error, setError] = useState("");
   const [busyLesson, setBusyLesson] = useState<string | null>(null);
+  const [certCode, setCertCode] = useState<string | null>(null);
 
   const load = useCallback(async () => {
     try {
@@ -27,6 +28,12 @@ export default function CourseDetailPage() {
   }, [params.courseId, t]);
 
   useEffect(() => { load(); }, [load]);
+  const completed = course?.enrollment_status === "completed";
+  useEffect(() => {
+    if (!completed) return;
+    api<Certificate[]>("/learner/certificates")
+      .then((list) => setCertCode(list.find((c) => c.course_id === params.courseId)?.code || null)).catch(() => {});
+  }, [completed, params.courseId]);
 
   async function markComplete(lessonId: string) {
     setBusyLesson(lessonId);
@@ -76,6 +83,7 @@ export default function CourseDetailPage() {
           </div>
           <ProgressBar value={completedCount} max={lessonCount} label={t("progress")} />
         </div>
+        {certCode && <ButtonLink href={`/certificates/${encodeURIComponent(certCode)}`} variant="outline"><TrophyIcon size={18} />{t("viewCertificate")}</ButtonLink>}
       </Card>
 
       <ErrorText msg={error} />
@@ -90,7 +98,7 @@ export default function CourseDetailPage() {
             return (
               <details key={module.id} open={open} className="group rounded-2xl border border-slate-200 bg-white shadow-sm">
                 <summary className="flex cursor-pointer items-center gap-3 rounded-2xl p-4 hover:bg-slate-50">
-                  <span className={`flex h-8 w-8 shrink-0 items-center justify-center rounded-full text-sm font-semibold ${done === module.lessons.length && done > 0 ? "bg-brand-600 text-white" : "bg-slate-100 text-slate-700"}`}>
+                  <span className={`flex h-8 w-8 shrink-0 items-center justify-center rounded-full text-sm font-semibold ${done === module.lessons.length && done > 0 ? "bg-brand-700 text-white" : "bg-slate-100 text-slate-700"}`}>
                     {done === module.lessons.length && done > 0 ? <CheckIcon size={16} /> : mi + 1}
                   </span>
                   <span className="min-w-0 flex-1">

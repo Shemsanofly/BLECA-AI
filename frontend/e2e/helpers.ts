@@ -9,7 +9,7 @@ export const test = base.extend({
 });
 export { expect };
 
-export async function logIn(page: Page, who: "learner" | "admin", startAt = "/login") {
+export async function logIn(page: Page, who: "learner" | "admin" | "mentor", startAt = "/login") {
   await page.goto(startAt);
   await page.getByLabel("Email").fill(`${who}@example.org`);
   await page.getByLabel("Password", { exact: true }).fill("password123");
