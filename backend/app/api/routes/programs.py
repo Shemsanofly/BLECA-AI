@@ -4,8 +4,11 @@ import asyncio
 from fastapi import APIRouter, Depends, Query, Response
 
 from app.core.security import CurrentUser, require_roles
-from app.schemas.programs import AssignMentorIn, MentorProfileIn, ReviewIn, SessionIn
-from app.services import certificate_service, mentoring_service, review_service
+from app.schemas.programs import (AssignMentorIn, EmailPreferenceIn, MarkReadIn, MentorProfileIn,
+                                  ReviewIn, SessionIn)
+from app.core.security import get_current_user
+from app.services import (certificate_service, mentoring_service, notification_service,
+                          results_service, review_service)
 
 router = APIRouter(tags=["programs"])
 public = APIRouter(tags=["public"])
@@ -106,3 +109,29 @@ async def reinstate_certificate(code: str, user: CurrentUser = admin):
 async def verify_certificate(code: str):
     """Public: anyone with a certificate's code can check it is genuine."""
     return await asyncio.to_thread(certificate_service.verify, code)
+
+
+# ---- Results and notifications ----
+@router.get("/learner/results")
+async def my_results(user: CurrentUser = learner):
+    return await asyncio.to_thread(results_service.my_results, user.id)
+
+
+signed_in = Depends(get_current_user)
+
+
+@router.get("/notifications")
+async def my_notifications(user: CurrentUser = signed_in):
+    return await asyncio.to_thread(notification_service.list_for, user.id)
+
+
+@router.post("/notifications/read", status_code=204)
+async def mark_notifications_read(body: MarkReadIn, user: CurrentUser = signed_in):
+    await asyncio.to_thread(notification_service.mark_read, user.id, body.ids)
+    return Response(status_code=204)
+
+
+@router.put("/notifications/preferences", status_code=204)
+async def set_notification_preferences(body: EmailPreferenceIn, user: CurrentUser = signed_in):
+    await asyncio.to_thread(notification_service.set_email_preference, user.id, body.email_notifications)
+    return Response(status_code=204)

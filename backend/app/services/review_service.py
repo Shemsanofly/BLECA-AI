@@ -6,6 +6,7 @@ from fastapi import HTTPException
 
 from app.core.db import get_db
 from app.services.assessment_service import _Q_FULL, save_skill_levels, sync_course_completion
+from app.services import notification_service
 from app.services.pure import score_attempt, skill_levels
 
 WRITTEN = ("short", "code")
@@ -94,7 +95,11 @@ def submit_review(reviewer_id: str, attempt_id: str, written: dict[str, dict]) -
         "actor_id": reviewer_id, "action": "review_attempt", "entity": "assessment_attempts",
         "entity_id": attempt_id, "details": {"score": result["percent"], "questions": sorted(written)},
     }).execute()
-    assessment = db.table("assessments").select("type,course_id").eq("id", att["assessment_id"]).limit(1).execute().data
+    assessment = db.table("assessments").select("title,type,course_id").eq("id", att["assessment_id"]).limit(1).execute().data
     if assessment and assessment[0]["type"] == "quiz" and assessment[0]["course_id"]:
         sync_course_completion(att["learner_id"], assessment[0]["course_id"])
+    if not result["needs_review"]:
+        notification_service.notify(att["learner_id"], "review_completed", {
+            "assessment_title": assessment[0]["title"] if assessment else "", "score": round(result["percent"]),
+        }, "/results")
     return get_attempt(attempt_id)

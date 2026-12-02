@@ -1,50 +1,37 @@
 param(
-    [switch]$IncludeDemoSeed
+    [switch]$IncludeDemoSeed,
+    [switch]$Status
 )
+
+# Applies pending database migrations with the backend's migration runner
+# (python -m app.migrate), the same tool hosted deployments run on start-up.
+# It records what has been applied in the schema_migrations table, so it is safe
+# to run again at any time; databases set up earlier are recognised automatically.
 
 $ErrorActionPreference = "Stop"
 $repoRoot = Split-Path -Parent $PSScriptRoot
-$databaseUrl = $env:DATABASE_URL
+$backend = Join-Path $repoRoot "backend"
 
-if (-not $databaseUrl) {
-    $backendEnv = Join-Path $repoRoot "backend\.env"
-    if (Test-Path -LiteralPath $backendEnv) {
-        $urlLine = Get-Content -LiteralPath $backendEnv |
-            Where-Object { $_ -match '^DATABASE_URL=' } |
-            Select-Object -First 1
-        if ($urlLine) {
-            $databaseUrl = $urlLine.Substring("DATABASE_URL=".Length).Trim()
-        }
-    }
+$python = Join-Path $backend ".venv\Scripts\python.exe"
+if (-not (Test-Path -LiteralPath $python)) {
+    $python = (Get-Command py.exe -ErrorAction SilentlyContinue).Source
+}
+if (-not $python) {
+    throw "Python was not found. Create backend\.venv and install backend\requirements.txt first (see DEPLOY.md)."
 }
 
-if (-not $databaseUrl) {
-    throw "Set DATABASE_URL or add it to backend/.env before applying the local schema."
-}
+$arguments = @("-m", "app.migrate")
+if ($IncludeDemoSeed) { $arguments += "--include-demo-seed" }
+if ($Status) { $arguments += "--status" }
 
-$psql = (Get-Command psql.exe -ErrorAction SilentlyContinue).Source
-if (-not $psql) {
-    $psql = Get-ChildItem -Path "C:\Program Files\PostgreSQL\*\bin\psql.exe" -ErrorAction SilentlyContinue |
-        Sort-Object FullName -Descending |
-        Select-Object -First 1 -ExpandProperty FullName
-}
-if (-not $psql) {
-    throw "psql was not found. Install PostgreSQL command-line tools and add psql.exe to PATH."
-}
-
-# psql does not understand SQLAlchemy's driver-qualified URL scheme.
-$psqlUrl = $databaseUrl -replace '^postgresql\+psycopg://', 'postgresql://'
-$migrationNames = @("001_schema.sql", "002_ai_support.sql")
-if ($IncludeDemoSeed) {
-    $migrationNames += "003_demo_seed.sql"
-}
-$migrationNames += @("004_pilot_security.sql", "005_course_assessments.sql", "006_tutor_citations.sql", "007_admin_tools.sql", "008_reviews_mentoring_certificates.sql")
-
-foreach ($name in $migrationNames) {
-    $file = Join-Path $repoRoot "sql\$name"
-    Write-Host "Applying $name"
-    & $psql $psqlUrl "-v" "ON_ERROR_STOP=1" "-f" $file
+# The runner reads DATABASE_URL from the environment or backend\.env.
+Push-Location $backend
+try {
+    & $python @arguments
     if ($LASTEXITCODE -ne 0) {
-        throw "Migration $name failed with exit code $LASTEXITCODE."
+        throw "Migrations did not complete (exit code $LASTEXITCODE)."
     }
+}
+finally {
+    Pop-Location
 }

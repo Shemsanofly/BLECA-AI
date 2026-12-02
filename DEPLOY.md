@@ -14,10 +14,10 @@ Supabase remains in use for Auth and private PDF Storage:
 2. Create a private Storage bucket named `course-materials`.
 3. Keep the Supabase URL and service-role key in backend environment variables.
    The browser receives only the public anon key.
-4. Apply SQL files `001_schema.sql` through `008_reviews_mentoring_certificates.sql` to a
-   **fresh PostgreSQL database**, in numeric order. On Windows, run
-   `scripts/local-db.ps1 -IncludeDemoSeed`; it connects with `DATABASE_URL` and
-   also loads demo content. The SQL setup does not require pgvector.
+4. Database schema: the backend applies the SQL files in `sql/` itself with
+   `python -m app.migrate` (see "Database migrations" below). The hosted start
+   command runs it on every deploy; locally, `scripts/local-db.ps1` runs it. The
+   SQL setup does not require pgvector.
 5. Password reset: under Supabase Auth > URL Configuration, set **Site URL** to the
    frontend URL and add `<frontend-url>/reset-password` to **Redirect URLs**
    (also `http://localhost:3000/reset-password` for local work). The default
@@ -26,19 +26,37 @@ Supabase remains in use for Auth and private PDF Storage:
    email template's link to
    `{{ .SiteURL }}/reset-password?token_hash={{ .TokenHash }}&type=recovery`.
 
-### Upgrading an existing database
+### Database migrations
 
-Apply only the migrations you have not run yet, **before deploying the backend**:
+`python -m app.migrate` (run from `backend/`) applies every SQL file in `sql/` that the
+database has not had yet, in order, each in its own transaction, and records it in a
+`schema_migrations` table. It is safe to run at any time.
 
-- `006_tutor_citations.sql`: the AI Tutor stores practice exercises and the indexer
-  stores page numbers. Materials indexed earlier show citations without page numbers
-  until an instructor clicks "Approve and index" for them again.
-- `007_admin_tools.sql`: stores each user's email on sign-in so admins can find
-  people by email. Existing users are searchable by name until they next sign in.
-- `008_reviews_mentoring_certificates.sql`: per-question grades and a review flag
-  on assessment attempts, who logged each mentoring session, and certificates for
-  courses already completed before certificates existed. Attempts submitted
-  earlier have no per-question grades, so they never appear in the review queue.
+- `python -m app.migrate --status` lists applied and pending migrations.
+- `python -m app.migrate --include-demo-seed` also loads `003_demo_seed.sql`; it is
+  skipped automatically if the database already has courses. Use it for local and
+  staging databases only.
+- **Existing databases** set up by hand before the runner existed are recognised on
+  the first run: migrations whose tables, columns or functions already exist are
+  recorded as applied (marked `adopted`) without being re-run, and only missing
+  ones are applied. Nothing needs to be done by hand.
+- `GET /health/ready` returns 200 when the database is reachable and up to date,
+  and 503 with the pending migrations otherwise.
+
+Notes on recent migrations:
+
+- `005_course_assessments.sql` previously ended with a stray `\n` that made `psql`
+  stop with an error, so the old `local-db.ps1` never reached 006 onwards. Fixed; the
+  runner applies whatever was missed.
+- `006_tutor_citations.sql`: materials indexed earlier show citations without page
+  numbers until an instructor clicks "Approve and index" for them again.
+- `007_admin_tools.sql`: existing users are searchable by name until they next sign in.
+- `008_reviews_mentoring_certificates.sql`: attempts submitted earlier have no
+  per-question grades, so they never appear in the review queue.
+- `009_notifications.sql`: in-app notifications and each person's email preference.
+
+New migrations should be safe to run twice (`if not exists`, `create or replace`) and
+add a check to `_ALREADY_APPLIED_CHECKS` in `backend/app/migrate.py`.
 
 ## 2. Backend on Render
 
@@ -47,7 +65,15 @@ Apply only the migrations you have not run yet, **before deploying the backend**
    `SUPABASE_URL`, `SUPABASE_SERVICE_ROLE_KEY`, `GEMINI_API_KEY`, and
    `FRONTEND_ORIGINS` (for example `https://bleca-ai.vercel.app`). Set
    `SUPABASE_JWT_SECRET` only for a legacy HS256 Supabase project.
-3. Verify `https://<service>.onrender.com/health` returns `{"status":"ok"}`.
+3. The start command in `render.yaml` runs `python -m app.migrate` before starting
+   the API, so each deploy brings the database up to date first. If a migration
+   fails, the deploy stops and the previous version keeps serving.
+4. Verify `https://<service>.onrender.com/health` returns `{"status":"ok"}` and
+   `/health/ready` returns 200 with `"pending_migrations": []`.
+5. Optional email notifications: set `SMTP_HOST`, `SMTP_PORT`, `SMTP_USERNAME`,
+   `SMTP_PASSWORD`, `SMTP_FROM` and `APP_URL` (the frontend address, used for links
+   in emails). Without `SMTP_HOST`, notifications are shown in the app only. People
+   can turn email off from the notifications panel.
 
 ## 3. Frontend on Vercel
 
@@ -60,19 +86,27 @@ Apply only the migrations you have not run yet, **before deploying the backend**
 
 Prepare PostgreSQL with a `bleca_ai` database and a `bleca_ai_app` login. Copy
 `backend/.env.example` to `backend/.env`, then set `DATABASE_URL`, `SUPABASE_URL`,
-and the available integration keys. From the repository root:
-
-```powershell
-powershell.exe -NoProfile -ExecutionPolicy Bypass -File .\scripts\local-db.ps1 -IncludeDemoSeed
-```
-
-In one terminal:
+and the available integration keys. Install the backend once:
 
 ```powershell
 cd backend
 py -m venv .venv
 .\.venv\Scripts\Activate.ps1
 pip install -r requirements.txt
+cd ..
+```
+
+Then, from the repository root, create or update the schema (with demo content):
+
+```powershell
+powershell.exe -NoProfile -ExecutionPolicy Bypass -File .\scripts\local-db.ps1 -IncludeDemoSeed
+```
+
+In one terminal, start the API:
+
+```powershell
+cd backend
+.\.venv\Scripts\Activate.ps1
 uvicorn app.main:app --reload
 ```
 
@@ -137,7 +171,14 @@ devices. Change `VERSION` in `sw.js` if you change its caching rules.
 main page, on desktop and phone sizes. Automated checks catch only part of the
 picture: also test with a keyboard and a screen reader before a pilot.
 
-## 8. Checks
+## 8. Staging smoke test
+
+Before a pilot, and after releases that touch sign-in, uploads, AI or email, run
+[docs/STAGING_SMOKE_TEST.md](docs/STAGING_SMOKE_TEST.md) on a staging deployment.
+It checks what automated tests cannot reach: the real Supabase project, Storage,
+Gemini, email delivery and hosting.
+
+## 9. Checks
 
 CI (`.github/workflows/ci.yml`) runs these on every pull request; run them locally
 before pushing:
@@ -146,6 +187,13 @@ before pushing:
 cd backend && python -m pytest -q
 cd frontend && npm run lint && npm run typecheck && npm run test:e2e
 ```
+
+Backend tests include PostgreSQL integration tests (`backend/tests/integration`) that
+run when `TEST_DATABASE_URL` points at a PostgreSQL server whose user may create
+databases, for example
+`TEST_DATABASE_URL=postgresql+psycopg://postgres:postgres@localhost:5432/postgres`.
+Each run creates a throwaway database, applies every migration, and drops it. CI
+runs them against PostgreSQL 16; without the variable they are skipped.
 
 `npm run test:e2e` builds the frontend and runs Playwright tests against
 `frontend/e2e/mock-server.mjs`, a local stand-in for Supabase Auth and the API, so

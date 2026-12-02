@@ -6,14 +6,17 @@
    role named `bleca_ai_app` with access to that database.
 2. Copy `.env.example` to `.env` and set `DATABASE_URL` for that role. Keep the
    file private; it is ignored by Git.
-3. From the repository root, apply the schema and demo content:
+3. Install the API's dependencies (step 4's first three commands), then from the
+   repository root create or update the schema and demo content:
 
    ```powershell
    powershell.exe -NoProfile -ExecutionPolicy Bypass -File .\scripts\local-db.ps1 -IncludeDemoSeed
    ```
 
-   The SQL scripts are for a fresh, empty database. Omit `-IncludeDemoSeed` to
-   initialize an empty application database.
+   This runs `python -m app.migrate`, which applies only the migrations the database
+   has not had yet, so it is safe to run again after pulling changes. Omit
+   `-IncludeDemoSeed` for an empty application database; add `-Status` to only list
+   what is applied and pending.
 4. Install and run the API:
 
    ```powershell

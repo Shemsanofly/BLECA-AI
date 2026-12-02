@@ -46,6 +46,11 @@ function reset() {
     mentorProfile: { user_id: USERS["mentor@example.org"].id, bio: "I build websites.", expertise: ["web", "javascript"], capacity: 3, is_active: true },
     mentorships: [],
     sessions: [],
+    notifications: [],
+    emailPrefs: {},
+    results: [{ id: "55555555-5555-4555-8555-555555555555", assessment_title: "Placement assessment", assessment_type: "placement", course_id: null, course_title: null,
+      score: 25, pass_mark: null, passed: null, submitted_at: "2026-12-01T09:00:00Z", needs_review: true, reviewed_at: null,
+      written: [{ prompt: "Explain what a loop does.", answer: "It repeats code many times.", max: 3, points: null, source: "pending", comment: null }] }],
     certificates: [{ code: "BLECA-ABCD-EFGH-JKLM-NPQR", status: "issued", issued_at: "2026-11-20T10:00:00Z", course_id: "c2", course_title: "Web Development Basics", learner_name: "Amina Juma" }],
     adminCourse: {
       id: "ac1", title: "Data Basics", description: "Draft course", level: "beginner", language: "en", status: "draft", created_by: null,
@@ -60,6 +65,10 @@ function reset() {
   };
 }
 reset();
+
+function notify(userId, kind, params, link) {
+  db.notifications.unshift({ id: `n${db.notifications.length + 1}`, user_id: userId, kind, params, link, read_at: null, created_at: new Date().toISOString() });
+}
 
 const sources = [{ chunk_id: "k1", material_id: "f1", material_title: "Python handbook", course_id: "c1", course_title: "Python for Beginners", page_number: 4, excerpt: "A variable is a name that refers to a value." }];
 
@@ -181,6 +190,19 @@ const server = http.createServer(async (req, res) => {
     return send(200, { id: conv.id, course_id: conv.course_id, course_title: null, messages: conv.messages });
   }
 
+  // ---- Notifications and results ----
+  if (p === "/notifications") {
+    const mine = db.notifications.filter((n) => n.user_id === user.id);
+    return send(200, { items: mine.slice(0, 30), unread: mine.filter((n) => !n.read_at).length,
+      email_enabled: true, email_notifications: db.emailPrefs[user.id] ?? true });
+  }
+  if (p === "/notifications/read") {
+    for (const n of db.notifications) if (n.user_id === user.id && (!body.ids || body.ids.includes(n.id))) n.read_at ??= new Date().toISOString();
+    return send(204);
+  }
+  if (p === "/notifications/preferences") { db.emailPrefs[user.id] = body.email_notifications; return send(204); }
+  if (p === "/learner/results") return send(200, db.results);
+
   // ---- Certificates (verify is public, handled above) ----
   if (p === "/learner/certificates") return send(200, db.certificates.filter((c) => c.status === "issued"));
 
@@ -205,6 +227,7 @@ const server = http.createServer(async (req, res) => {
   if ((m = p.match(/^\/mentor\/assignments\/([\w-]+)\/sessions$/))) {
     const session = { id: `s${db.sessions.length + 1}`, assignment_id: m[1], scheduled_at: body.scheduled_at, notes: body.notes || null };
     db.sessions.unshift(session);
+    notify(USERS["learner@example.org"].id, "session_scheduled", { mentor_name: USERS["mentor@example.org"].name, scheduled_at: body.scheduled_at }, "/dashboard");
     return send(201, session);
   }
   if ((m = p.match(/^\/mentoring\/assignments\/([\w-]+)\/end$/))) {
@@ -229,6 +252,10 @@ const server = http.createServer(async (req, res) => {
       }
       const got = r.questions.reduce((a, q) => a + (q.grade?.points || 0), 0), max = r.questions.reduce((a, q) => a + q.points, 0);
       Object.assign(r, { score: Math.round(1000 * got / max) / 10, needs_review: false, reviewed_at: new Date().toISOString() });
+      const res = db.results.find((x) => x.id === r.id);
+      Object.assign(res, { score: r.score, needs_review: false, reviewed_at: r.reviewed_at,
+        written: [{ ...res.written[0], points: body.grades.q2.points, source: "staff", comment: body.grades.q2.comment }] });
+      notify(USERS["learner@example.org"].id, "review_completed", { assessment_title: r.assessment_title, score: Math.round(r.score) }, "/results");
     }
     return send(200, r);
   }
@@ -239,6 +266,8 @@ const server = http.createServer(async (req, res) => {
     if (req.method === "POST") {
       const created = { id: `ma${db.mentorships.length + 1}`, status: "active", started_at: new Date().toISOString(), learner_id: body.learner_id, mentor_id: body.mentor_id };
       db.mentorships.push(created);
+      notify(USERS["learner@example.org"].id, "mentor_assigned", { mentor_name: USERS["mentor@example.org"].name }, "/dashboard");
+      notify(USERS["mentor@example.org"].id, "mentee_assigned", { learner_name: "Amina Juma" }, "/mentor");
       return send(201, created);
     }
     return send(200, db.mentorships.filter((x) => x.status === "active").map(describe));

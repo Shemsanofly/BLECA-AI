@@ -39,3 +39,8 @@ export interface MyMentor { assignment_id: string; started_at: string | null; me
 export interface MentorSuggestion { mentor_id: string; full_name: string; bio: string; expertise: string[]; active_mentees: number; capacity: number; match_score: number }
 export interface Mentorship { id: string; status: string; started_at: string | null; learner_id: string; learner_name: string; mentor_id: string; mentor_name: string }
 export interface Certificate { code: string; status: "issued" | "revoked"; issued_at: string | null; course_id: string; course_title: string; learner_name: string }
+export type NotificationKind = "review_completed" | "mentor_assigned" | "mentee_assigned" | "session_scheduled" | "mentorship_ended" | "certificate_issued";
+export interface AppNotification { id: string; kind: NotificationKind; params: Record<string, string | number | null>; link: string | null; read_at: string | null; created_at: string }
+export interface NotificationList { items: AppNotification[]; unread: number; email_enabled: boolean; email_notifications: boolean }
+export interface WrittenFeedback { prompt: string; answer: unknown; max: number; points: number | null; source: string | null; comment: string | null }
+export interface ResultItem { id: string; assessment_title: string; assessment_type: "placement" | "quiz" | "assignment" | null; course_id: string | null; course_title: string | null; score: number | null; pass_mark: number | null; passed: boolean | null; submitted_at: string; needs_review: boolean; reviewed_at: string | null; written: WrittenFeedback[] }

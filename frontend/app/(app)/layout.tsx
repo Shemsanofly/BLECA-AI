@@ -10,6 +10,7 @@ import { useTitle } from "@/lib/use-title";
 import type { Me } from "@/lib/types";
 import { BookIcon, ChatIcon, HomeIcon, LogOutIcon, Logo, MapIcon, ShieldIcon, UserIcon } from "@/components/icons";
 import { LanguageToggle } from "@/components/language-toggle";
+import { NotificationBell } from "@/components/notification-bell";
 import { Button, PageSkeleton, Skeleton } from "@/components/ui";
 
 export default function AppLayout({ children }: { children: React.ReactNode }) {
@@ -22,7 +23,7 @@ export default function AppLayout({ children }: { children: React.ReactNode }) {
   const section = ([
     ["/dashboard", t("home")], ["/courses", t("courses")], ["/roadmap", t("roadmap")], ["/tutor", t("tutor")],
     ["/onboarding", t("stepProfile")], ["/assessment", t("stepAssessment")], ["/mentor", t("myMentees")],
-    ["/certificates", t("certificates")], ["/admin/courses", t("courseManagement")], ["/admin/reviews", t("reviews")],
+    ["/certificates", t("certificates")], ["/results", t("myResults")], ["/admin/courses", t("courseManagement")], ["/admin/reviews", t("reviews")],
     ["/admin/mentoring", t("mentoring")], ["/admin/certificates", t("certificates")], ["/admin", t("admin")],
   ] as const).find(([href]) => path === href || path.startsWith(`${href}/`));
   useTitle(section ? section[1] : null);
@@ -89,6 +90,7 @@ export default function AppLayout({ children }: { children: React.ReactNode }) {
               ))}
             </nav>
             <div className="flex items-center gap-2">
+              <NotificationBell />
               <LanguageToggle />
               <Button variant="ghost" size="sm" onClick={signOut} aria-label={t("signOut")} title={t("signOut")}>
                 <LogOutIcon size={18} /><span className="hidden sm:inline">{t("signOut")}</span>

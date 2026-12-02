@@ -19,6 +19,15 @@ class Settings(BaseSettings):
     ai_timeout_seconds: int = 45
     tutor_min_similarity: float = 0.45
 
+    # Email notifications (optional). Without SMTP_HOST, notifications are in-app only.
+    app_url: str = "http://localhost:3000"   # frontend address, for links in emails
+    smtp_host: str | None = None
+    smtp_port: int = 587
+    smtp_username: str | None = None
+    smtp_password: str | None = None
+    smtp_from: str | None = None             # e.g. "BLECA AI <no-reply@example.org>"
+    smtp_starttls: bool = True
+
     @property
     def origins(self) -> list[str]:
         return [o.strip() for o in self.frontend_origins.split(",") if o.strip()]

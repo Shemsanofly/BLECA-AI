@@ -28,3 +28,11 @@ class AssignMentorIn(BaseModel):
 class SessionIn(BaseModel):
     scheduled_at: datetime
     notes: str = Field(default="", max_length=4000)
+
+
+class MarkReadIn(BaseModel):
+    ids: list[str] | None = Field(default=None, max_length=200)  # None marks everything read
+
+
+class EmailPreferenceIn(BaseModel):
+    email_notifications: bool

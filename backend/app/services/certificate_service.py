@@ -31,7 +31,7 @@ def ensure_certificate(learner_id: str, course_id: str) -> dict:
     row = {"learner_id": learner_id, "course_id": course_id, "code": new_code(),
            "status": "issued", "issued_at": datetime.now(timezone.utc).isoformat()}
     try:
-        return db.table("certificates").insert(row).execute().data[0]
+        created = db.table("certificates").insert(row).execute().data[0]
     except Exception:
         # A concurrent request may have issued it first (unique learner/course).
         existing = (db.table("certificates").select("*").eq("learner_id", learner_id)
@@ -40,6 +40,12 @@ def ensure_certificate(learner_id: str, course_id: str) -> dict:
             return existing[0]
         _log.exception("Could not issue certificate for %s / %s", learner_id, course_id)
         raise
+    from app.services import notification_service
+    course = db.table("courses").select("title").eq("id", course_id).limit(1).execute().data
+    notification_service.notify(learner_id, "certificate_issued", {
+        "course_title": course[0]["title"] if course else "", "code": created["code"],
+    }, f"/certificates/{created['code']}")
+    return created
 
 
 def _describe(db, rows: list[dict]) -> list[dict]:
