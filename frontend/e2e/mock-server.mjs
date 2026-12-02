@@ -47,6 +47,8 @@ function reset() {
     mentorships: [],
     sessions: [],
     notifications: [],
+    deletedUsers: new Set(),
+    clientErrors: [],
     emailPrefs: {},
     results: [{ id: "55555555-5555-4555-8555-555555555555", assessment_title: "Placement assessment", assessment_type: "placement", course_id: null, course_title: null,
       score: 25, pass_mark: null, passed: null, submitted_at: "2026-12-01T09:00:00Z", needs_review: true, reviewed_at: null,
@@ -115,15 +117,16 @@ const server = http.createServer(async (req, res) => {
   };
   const token = (req.headers.authorization || "").replace(/^Bearer\s+/i, "");
   const account = byToken(token);
-  const body = ["POST", "PUT", "PATCH"].includes(req.method) ? await readBody(req) : {};
+  const body = ["POST", "PUT", "PATCH", "DELETE"].includes(req.method) ? await readBody(req) : {};
 
   if (path === "/__reset") { reset(); return send(200, { ok: true }); }
+  if (path === "/__client-errors") return send(200, db.clientErrors);
 
   // ---- Supabase Auth ----
   if (path === "/auth/v1/token") {
     const grant = url.searchParams.get("grant_type");
     if (grant === "password") {
-      if (!USERS[body.email] || body.password !== PASSWORD)
+      if (!USERS[body.email] || body.password !== PASSWORD || db.deletedUsers.has(body.email))
         return send(400, { code: 400, error_code: "invalid_credentials", msg: "Invalid login credentials" });
       return send(200, session(body.email));
     }
@@ -142,6 +145,7 @@ const server = http.createServer(async (req, res) => {
 
   // ---- API ----
   if (!path.startsWith("/api/v1/")) return send(404, { detail: "Not found" });
+  if (path === "/api/v1/client-errors" && req.method === "POST") { db.clientErrors.push(body); return send(204); }
   const verify = path.match(/^\/api\/v1\/certificates\/verify\/([\w-]+)$/);
   if (verify) {
     const c = db.certificates.find((x) => x.code === verify[1].toUpperCase());
@@ -153,6 +157,16 @@ const server = http.createServer(async (req, res) => {
   const p = path.slice("/api/v1".length);
   let m;
 
+  if (p === "/me" && req.method === "DELETE") {
+    if (body.confirm !== "DELETE") return send(422, { detail: "Type DELETE to confirm." });
+    db.deletedUsers.add(email);
+    return send(204);
+  }
+  if (p === "/me/export") {
+    res.writeHead(200, { "Content-Type": "application/json", "Content-Disposition": 'attachment; filename="bleca-my-data-2026-12-02.json"',
+      "Access-Control-Expose-Headers": "Content-Disposition" });
+    return res.end(JSON.stringify({ profile: { id: user.id, full_name: user.name, email }, roles: user.roles, enrollments: [...db.enrolled] }));
+  }
   if (p === "/me") return send(200, { id: user.id, email, roles: user.roles, full_name: user.name, preferred_language: "en" });
   if (p === "/learner/profile") {
     const courses = [...db.enrolled].map((id) => {

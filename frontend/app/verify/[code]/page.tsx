@@ -8,6 +8,7 @@ import { AuthShell } from "@/components/auth-shell";
 import { CertificateView } from "@/components/certificate-view";
 import { VerifyForm } from "@/components/verify-form";
 import { Alert, Spinner } from "@/components/ui";
+import { PageTitle } from "@/lib/use-title";
 
 /** Public page: anyone can check a certificate is genuine. */
 export default function VerifyCodePage() {
@@ -22,6 +23,7 @@ export default function VerifyCodePage() {
 
   if (cert) return (
     <div className="min-h-screen bg-slate-50 px-4 py-8">
+      <PageTitle title={t("verifyTitle")} />
       <main id="main" className="mx-auto max-w-3xl space-y-4">
         <Alert tone={cert.status === "issued" ? "success" : "error"}>
           {cert.status === "issued" ? t("certificateValid") : t("certificateRevoked")}

@@ -81,6 +81,11 @@ add a check to `_ALREADY_APPLIED_CHECKS` in `backend/app/migrate.py`.
 2. Set `NEXT_PUBLIC_SUPABASE_URL`, `NEXT_PUBLIC_SUPABASE_ANON_KEY`, and
    `NEXT_PUBLIC_API_URL` (the Render URL without a trailing slash).
 3. Add the Vercel URL to the backend's `FRONTEND_ORIGINS` and redeploy.
+4. Set `NEXT_PUBLIC_PRIVACY_CONTACT` to the email address people should write to about
+   their data; it is shown on the privacy page.
+5. The frontend's Content-Security-Policy is built from `NEXT_PUBLIC_API_URL` and
+   `NEXT_PUBLIC_SUPABASE_URL` at build time. If either address changes, redeploy the
+   frontend, or the browser will block calls to the new address.
 
 ## 4. Local run (PowerShell)
 
@@ -178,7 +183,42 @@ Before a pilot, and after releases that touch sign-in, uploads, AI or email, run
 It checks what automated tests cannot reach: the real Supabase project, Storage,
 Gemini, email delivery and hosting.
 
-## 9. Checks
+## 9. Privacy, security and monitoring
+
+**Privacy.** The privacy notice is at `/privacy` (text in `frontend/lib/privacy-content.ts`,
+English and Kiswahili). It describes what this code does and the services it uses;
+**have whoever is responsible for data protection review it before a pilot**, and update
+it if you add services or change hosting. From their Account page, people can download
+all their data as JSON and delete their account. Deletion removes the person's data and
+their Supabase sign-in in one step (if Supabase cannot be reached, nothing is deleted
+and they can retry); courses, reviews and other records they made for others are kept
+without their name. The last remaining admin cannot delete their account.
+
+**Security.**
+- Every page sends a Content-Security-Policy and other security headers; every API
+  response sends security headers and an `X-Request-ID` (also written to the logs).
+- Rate limits, per server instance: certificate checks (30 a minute per address),
+  frontend error reports (20 a minute per address), data downloads (5 an hour per person).
+- CI fails if production dependencies have a known high or critical vulnerability
+  (`npm audit`, `pip-audit`). Dependabot proposes updates weekly.
+- The frontend runs on Next.js 15.5 and React 19. Next.js 14 is no longer patched;
+  14.2.35 had a critical remote-code-execution advisory in its image optimiser.
+
+**Error reporting.** Set `SENTRY_DSN` on the backend to send errors to Sentry or to
+GlitchTip (a free, self-hostable alternative that accepts the same DSN). The
+frontend sends its crashes to the backend (`POST /api/v1/client-errors`), which removes
+email addresses, tokens and query strings and forwards them, so no monitoring script
+loads in learners' browsers. Without a DSN, errors only go to the backend logs. No
+names, emails, request bodies or IP addresses are sent.
+
+**Uptime.** `.github/workflows/uptime.yml` checks `/health/ready` and the login page
+every 15 minutes once you set the repository variables `BACKEND_URL` and
+`FRONTEND_URL` (Settings > Secrets and variables > Actions > Variables). GitHub emails
+the person who last changed the workflow when a check fails. GitHub can delay scheduled
+runs, so for alerts within minutes also add a free external monitor (for example
+UptimeRobot or Better Stack) pointed at `<backend>/health/ready`.
+
+## 10. Checks
 
 CI (`.github/workflows/ci.yml`) runs these on every pull request; run them locally
 before pushing:

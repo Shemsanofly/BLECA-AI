@@ -138,6 +138,13 @@ const en = {
   waitingReview: "Waiting for review", reviewedOn: "Reviewed {date}", yourAnswer: "Your answer", reviewerFeedback: "Reviewer's feedback",
   pointsOf: "{points} of {max} points", notPassed: "Not passed yet", resultsPendingNote: "A reviewer will grade your written answers. We'll notify you when your score is updated.",
   viewResults: "View my results", seeAll: "See all",
+  privacyNotice: "Privacy notice", lastUpdated: "Last updated {date}", privacyContact: "Questions or requests about your data: {email}",
+  account: "Account", accountIntro: "Your settings and your data.", notificationSettings: "Notifications",
+  yourData: "Your data", downloadData: "Download my data", downloadDataBody: "Get a copy of everything BLECA AI holds about you, as a JSON file.",
+  deleteAccount: "Delete my account", deleteAccountBody: "This permanently deletes your account, learning progress, results, certificates, Tutor conversations and mentoring records. It can't be undone.",
+  deleteConfirmLabel: "Type DELETE to confirm", deleteForever: "Delete my account permanently", accountDeleted: "Your account and your data have been deleted.",
+  privacyAgreement: "By creating an account you agree to how we use your information, as described in our", readPrivacy: "privacy notice",
+  errorTitle: "Something went wrong", errorBody: "Sorry, this page hit a problem. It has been reported. Try again, or go back to the start.", goHome: "Go to the start",
 } as const;
 
 type Dictionary = Record<keyof typeof en, string>;
@@ -278,6 +285,13 @@ const sw: Dictionary = {
   waitingReview: "Inasubiri ukaguzi", reviewedOn: "Imekaguliwa {date}", yourAnswer: "Jibu lako", reviewerFeedback: "Maoni ya mkaguzi",
   pointsOf: "Alama {points} kati ya {max}", notPassed: "Bado haijafaulu", resultsPendingNote: "Mkaguzi ataweka alama kwa majibu yako ya maandishi. Tutakujulisha matokeo yako yakisasishwa.",
   viewResults: "Tazama matokeo yangu", seeAll: "Tazama zote",
+  privacyNotice: "Ilani ya faragha", lastUpdated: "Ilisasishwa {date}", privacyContact: "Maswali au maombi kuhusu taarifa zako: {email}",
+  account: "Akaunti", accountIntro: "Mipangilio yako na taarifa zako.", notificationSettings: "Arifa",
+  yourData: "Taarifa zako", downloadData: "Pakua taarifa zangu", downloadDataBody: "Pata nakala ya kila kitu ambacho BLECA AI inahifadhi kukuhusu, kama faili la JSON.",
+  deleteAccount: "Futa akaunti yangu", deleteAccountBody: "Hii inafuta kabisa akaunti yako, maendeleo yako, matokeo, vyeti, mazungumzo na Mkufunzi na kumbukumbu za ushauri. Haiwezi kutenduliwa.",
+  deleteConfirmLabel: "Andika DELETE ili kuthibitisha", deleteForever: "Futa akaunti yangu kabisa", accountDeleted: "Akaunti yako na taarifa zako zimefutwa.",
+  privacyAgreement: "Kwa kufungua akaunti unakubali jinsi tunavyotumia taarifa zako, kama ilivyoelezwa katika", readPrivacy: "ilani yetu ya faragha",
+  errorTitle: "Hitilafu imetokea", errorBody: "Samahani, ukurasa huu umepata tatizo. Limeripotiwa. Jaribu tena, au rudi mwanzo.", goHome: "Rudi mwanzo",
 };
 
 type Lang = "en" | "sw";

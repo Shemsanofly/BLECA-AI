@@ -1,15 +1,15 @@
 "use client";
 import Link from "next/link";
 import { useT } from "@/lib/i18n";
-import { useTitle } from "@/lib/use-title";
+import { PageTitle } from "@/lib/use-title";
 import { Logo } from "./icons";
 import { LanguageToggle } from "./language-toggle";
 
 export function AuthShell({ title, subtitle, children, footer }: { title: string; subtitle?: string; children: React.ReactNode; footer?: React.ReactNode }) {
   const { t } = useT();
-  useTitle(title);
   return (
     <div className="flex min-h-screen flex-col bg-gradient-to-b from-brand-50 via-slate-50 to-slate-50">
+      <PageTitle title={title} />
       <header className="mx-auto flex w-full max-w-5xl items-center justify-between px-4 py-4">
         <Link href="/" aria-label="BLECA AI"><Logo /></Link>
         <LanguageToggle />

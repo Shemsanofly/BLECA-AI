@@ -1,0 +1,33 @@
+name: Uptime
+
+# Checks the live site every 15 minutes. Set these repository variables
+# (Settings > Secrets and variables > Actions > Variables) to turn it on:
+#   BACKEND_URL   e.g. https://bleca-ai-api.onrender.com
+#   FRONTEND_URL  e.g. https://bleca-ai.vercel.app
+# A failed run means the site is down or its database is not ready; GitHub emails
+# the person who last changed this schedule. GitHub may delay scheduled runs, so
+# for faster alerts also add a free external monitor (see DEPLOY.md).
+on:
+  schedule:
+    - cron: "*/15 * * * *"
+  workflow_dispatch:
+
+permissions: {}
+
+jobs:
+  check:
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - name: Backend is up and its database is ready
+        if: vars.BACKEND_URL != ''
+        run: |
+          # Render's free tier sleeps; allow time to wake up, and retry.
+          curl --fail --silent --show-error --max-time 60 --retry 3 --retry-delay 20 --retry-all-errors \
+            "${{ vars.BACKEND_URL }}/health/ready"
+      - name: Frontend is up
+        if: vars.FRONTEND_URL != ''
+        run: curl --fail --silent --show-error --max-time 30 --retry 2 --retry-delay 10 --output /dev/null "${{ vars.FRONTEND_URL }}/login"
+      - name: Not configured
+        if: vars.BACKEND_URL == '' && vars.FRONTEND_URL == ''
+        run: echo "Set the BACKEND_URL and FRONTEND_URL repository variables to turn on uptime checks."

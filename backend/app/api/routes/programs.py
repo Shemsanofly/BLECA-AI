@@ -1,7 +1,9 @@
 """Routes for written-answer review, mentoring and certificates."""
 import asyncio
 
-from fastapi import APIRouter, Depends, Query, Response
+from fastapi import APIRouter, Depends, Query, Request, Response
+
+from app.core.ratelimit import certificate_lookups, client_ip
 
 from app.core.security import CurrentUser, require_roles
 from app.schemas.programs import (AssignMentorIn, EmailPreferenceIn, MarkReadIn, MentorProfileIn,
@@ -106,8 +108,9 @@ async def reinstate_certificate(code: str, user: CurrentUser = admin):
 
 
 @public.get("/certificates/verify/{code}")
-async def verify_certificate(code: str):
-    """Public: anyone with a certificate's code can check it is genuine."""
+async def verify_certificate(code: str, request: Request):
+    """Public: anyone with a certificate's code can check it is genuine (rate-limited per address)."""
+    certificate_lookups.check(f"verify:{client_ip(request)}")
     return await asyncio.to_thread(certificate_service.verify, code)
 
 
