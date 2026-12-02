@@ -4,7 +4,11 @@ export const test = base.extend({
   page: async ({ page, request }, use) => {
     await request.post("http://localhost:54321/__reset");
     page.on("dialog", (dialog) => dialog.accept()); // confirm() prompts: say yes
+    // Every test also checks the Content-Security-Policy never blocks anything the app needs.
+    const blocked: string[] = [];
+    page.on("console", (msg) => { if (/Content Security Policy/i.test(msg.text())) blocked.push(msg.text()); });
     await use(page);
+    expect(blocked, "Content-Security-Policy blocked something").toEqual([]);
   },
 });
 export { expect };

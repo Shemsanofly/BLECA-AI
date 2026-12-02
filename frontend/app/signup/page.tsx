@@ -38,6 +38,7 @@ export default function Signup() {
           <Field label={t("password")} hint={t("passwordHint")}>
             <PasswordInput autoComplete="new-password" minLength={8} required value={password} onChange={(e) => setPassword(e.target.value)} />
           </Field>
+          <p className="text-xs text-slate-600">{t("privacyAgreement")} <Link href="/privacy" className="font-medium text-brand-700 underline">{t("readPrivacy")}</Link>.</p>
           <ErrorText msg={err} />
           <Button className="w-full" loading={busy}>{t("signup")}</Button>
         </form>

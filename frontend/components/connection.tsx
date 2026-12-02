@@ -1,6 +1,7 @@
 "use client";
 import { useEffect, useState } from "react";
 import { useT } from "@/lib/i18n";
+import { reportError } from "@/lib/report-error";
 
 /** Skip link, service worker registration (production only), and a banner while offline. */
 export function Connection() {
@@ -10,11 +11,18 @@ export function Connection() {
     if (process.env.NODE_ENV === "production" && "serviceWorker" in navigator) {
       navigator.serviceWorker.register("/sw.js").catch(() => {});
     }
+    const onError = (e: ErrorEvent) => reportError(e.error || e.message, "uncaught");
+    const onRejection = (e: PromiseRejectionEvent) => reportError(e.reason, "unhandled-rejection");
+    window.addEventListener("error", onError);
+    window.addEventListener("unhandledrejection", onRejection);
     const update = () => setOffline(!navigator.onLine);
     update();
     window.addEventListener("online", update);
     window.addEventListener("offline", update);
-    return () => { window.removeEventListener("online", update); window.removeEventListener("offline", update); };
+    return () => {
+      window.removeEventListener("online", update); window.removeEventListener("offline", update);
+      window.removeEventListener("error", onError); window.removeEventListener("unhandledrejection", onRejection);
+    };
   }, []);
   return (
     <>

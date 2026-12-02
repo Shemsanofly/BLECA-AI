@@ -11,7 +11,7 @@ async function audit(page: Page, label: string) {
 }
 
 test("public pages", async ({ page }) => {
-  for (const path of ["/", "/login", "/signup", "/forgot-password", "/verify", "/verify/BLECA-ABCD-EFGH-JKLM-NPQR", "/offline"]) {
+  for (const path of ["/", "/login", "/signup", "/forgot-password", "/privacy", "/verify", "/verify/BLECA-ABCD-EFGH-JKLM-NPQR", "/offline"]) {
     await page.goto(path);
     await audit(page, path);
   }
@@ -20,7 +20,7 @@ test("public pages", async ({ page }) => {
 test("learner pages", async ({ page }) => {
   await logIn(page, "learner");
   await expect(page).toHaveURL(/\/dashboard$/);
-  for (const path of ["/dashboard", "/courses", "/courses/c1", "/roadmap", "/onboarding", "/results", "/certificates/BLECA-ABCD-EFGH-JKLM-NPQR"]) {
+  for (const path of ["/dashboard", "/courses", "/courses/c1", "/roadmap", "/onboarding", "/results", "/account", "/certificates/BLECA-ABCD-EFGH-JKLM-NPQR"]) {
     await page.goto(path);
     await audit(page, path);
   }

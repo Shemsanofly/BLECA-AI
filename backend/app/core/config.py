@@ -28,6 +28,11 @@ class Settings(BaseSettings):
     smtp_from: str | None = None             # e.g. "BLECA AI <no-reply@example.org>"
     smtp_starttls: bool = True
 
+    # Error reporting (optional): any Sentry-compatible DSN (Sentry, GlitchTip, ...).
+    sentry_dsn: str | None = None
+    sentry_environment: str = "production"
+    sentry_traces_sample_rate: float = 0.0
+
     @property
     def origins(self) -> list[str]:
         return [o.strip() for o in self.frontend_origins.split(",") if o.strip()]

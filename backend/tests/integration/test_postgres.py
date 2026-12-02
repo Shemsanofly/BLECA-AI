@@ -221,3 +221,117 @@ def test_mentoring_assignment_sessions_and_single_active_mentor(pg):
     assert ms.my_mentor(learner)["sessions"][0]["notes"] == "Portfolio"
     ms.end(mentor, {"mentor"}, assignment["id"])
     assert ms.my_mentor(learner) is None
+
+
+# ---------- privacy: export and account deletion ----------
+
+def test_every_reference_to_a_profile_is_handled_by_account_deletion(pg):
+    """A new table pointing at profiles must be added to privacy_service, or deletion would fail."""
+    from app.services import privacy_service
+    rows = pg["db"].fetch_all("""
+        select tc.table_name, kcu.column_name, rc.delete_rule
+        from information_schema.table_constraints tc
+        join information_schema.key_column_usage kcu on tc.constraint_name = kcu.constraint_name
+        join information_schema.constraint_column_usage ccu on tc.constraint_name = ccu.constraint_name
+        join information_schema.referential_constraints rc on tc.constraint_name = rc.constraint_name
+        where tc.constraint_type = 'FOREIGN KEY' and ccu.table_name in ('profiles', 'mentor_profiles')""")
+    handled = set(privacy_service.DELETE_ROWS) | set(privacy_service.CLEAR_COLUMNS)
+    unhandled = [(r["table_name"], r["column_name"]) for r in rows
+                 if r["delete_rule"] != "CASCADE" and (r["table_name"], r["column_name"]) not in handled]
+    assert unhandled == []
+
+
+def _full_learner(db):
+    """A learner with data in every kind of table, a mentor, and an instructor who acted on their work."""
+    from app.schemas.agents import TutorOutput
+    from app.services import (assessment_service, certificate_service, mentoring_service as ms,
+                              notification_service, review_service, tutor_service)
+    admin = _person(db, "Admin", ("admin",))
+    learner = _person(db, "Amina Juma", ("learner",), "amina@example.org")
+    mentor = _person(db, "Neema", ("mentor",), "neema@example.org")
+    instructor = _person(db, "Teacher", ("instructor",))
+    course = _course(db)
+    db.table("courses").update({"created_by": instructor}).eq("id", course).execute()
+    db.table("learner_profiles").insert({"user_id": learner, "interests": ["web"], "goals": "Get a job"}).execute()
+    db.table("enrollments").insert({"learner_id": learner, "course_id": course}).execute()
+    tutor_service.save_turn(learner, None, course, "What is HTML?",
+                            TutorOutput(answer="Markup.", grounded=False, source_chunk_ids=[]))
+    db.table("ai_agent_runs").insert({"agent": "tutor", "user_id": learner, "input": {"q": "What is HTML?"},
+                                      "status": "success"}).execute()
+    ms.save_mentor_profile(mentor, {"bio": "", "expertise": ["web"], "capacity": 3, "is_active": True})
+    assignment = ms.assign(admin, learner, mentor)
+    ms.add_session(mentor, assignment["id"], datetime(2026, 12, 20, tzinfo=timezone.utc), "Kick-off")
+    certificate_service.ensure_certificate(learner, course)
+    # A course quiz owned by this test's course, with a written question.
+    assessment = db.table("assessments").insert({"title": "Placement", "type": "quiz", "course_id": course,
+                                                 "pass_mark": 50, "created_by": instructor}).execute().data[0]["id"]
+    db.table("assessment_questions").insert({"assessment_id": assessment, "type": "short", "prompt": "Why?",
+                                             "options": None, "correct_answer": "SECRET-ANSWER", "points": 2, "position": 1}).execute()
+    attempt = assessment_service.start_course_quiz(learner, course)["attempt_id"]
+    qid = db.table("assessment_questions").select("id").eq("assessment_id", assessment).execute().data[0]["id"]
+    assessment_service.store_answers(learner, attempt, {qid: "Because"})
+    assessment_service.finalize(learner, attempt, None)
+    review_service.submit_review(instructor, attempt, {qid: {"points": 1, "comment": "OK"}})
+    notification_service.notify(learner, "mentor_assigned", {"mentor_name": "Neema"})
+    return {"admin": admin, "learner": learner, "mentor": mentor, "instructor": instructor,
+            "course": course, "attempt": attempt, "assignment": assignment["id"]}
+
+
+def test_export_contains_the_persons_data_but_not_correct_answers(pg):
+    import json
+    from app.services import privacy_service
+    p = _full_learner(pg["db"])
+    data = privacy_service.export(p["learner"])
+    assert data["profile"]["email"] == "amina@example.org" and data["roles"] == ["learner"]
+    assert data["learner_profile"]["goals"] == "Get a job"
+    assert len(data["enrollments"]) == 1 and data["assessment_attempts"][0]["assessment_title"] == "Placement"
+    assert data["tutor_conversations"][0]["messages"][0]["content"] == "What is HTML?"
+    assert data["mentoring"][0]["with"] == "Neema" and data["mentoring"][0]["sessions"][0]["notes"] == "Kick-off"
+    assert len(data["certificates"]) == 1 and len(data["notifications"]) >= 2 and len(data["ai_requests"]) == 1
+    text_ = json.dumps(data, default=str)
+    assert "SECRET-ANSWER" not in text_ and "neema@example.org" not in text_   # no answers, no one else's email
+
+
+def test_deleting_an_account_removes_personal_data_and_keeps_shared_records(pg):
+    from app.services import privacy_service
+    db = pg["db"]
+    p = _full_learner(db)
+    removed_sign_ins = []
+
+    def failing(uid):
+        raise RuntimeError("Supabase is down")
+    with pytest.raises(RuntimeError):
+        privacy_service.delete_account(p["learner"], {"learner"}, delete_sign_in=failing)
+    assert db.table("profiles").select("id").eq("id", p["learner"]).execute().data  # rolled back: nothing deleted
+
+    privacy_service.delete_account(p["learner"], {"learner"}, delete_sign_in=removed_sign_ins.append)
+    assert removed_sign_ins == [p["learner"]]
+    for table, column in [("profiles", "id"), ("enrollments", "learner_id"), ("assessment_attempts", "learner_id"),
+                          ("tutor_conversations", "learner_id"), ("certificates", "learner_id"),
+                          ("mentor_assignments", "learner_id"), ("notifications", "user_id"),
+                          ("ai_agent_runs", "user_id"), ("learner_profiles", "user_id")]:
+        assert db.table(table).select(column).eq(column, p["learner"]).execute().data == [], table
+    assert db.table("mentor_sessions").select("id").eq("assignment_id", p["assignment"]).execute().data == []
+    assert db.table("profiles").select("id").eq("id", p["mentor"]).execute().data  # other people untouched
+    log = db.fetch_one("select actor_id from audit_log where action = 'delete_account' and entity_id = :id", {"id": p["learner"]})
+    assert log == {"actor_id": None}
+
+    # An instructor's work stays when their account goes; it just no longer points to them.
+    privacy_service.delete_account(p["instructor"], {"instructor"}, delete_sign_in=removed_sign_ins.append)
+    assert db.table("courses").select("created_by").eq("id", p["course"]).execute().data == [{"created_by": None}]
+
+    # Deleting a mentor removes the mentorships they gave.
+    other = _full_learner(db)
+    privacy_service.delete_account(other["mentor"], {"mentor"}, delete_sign_in=removed_sign_ins.append)
+    assert db.table("mentor_assignments").select("id").eq("id", other["assignment"]).execute().data == []
+
+
+def test_the_last_admin_cannot_delete_their_account(pg):
+    from app.services import privacy_service
+    db = pg["db"]
+    admins = [r["user_id"] for r in db.table("user_roles").select("user_id").eq("role", "admin").execute().data]
+    for a in admins[1:]:
+        db.table("user_roles").delete().eq("user_id", a).eq("role", "admin").execute()
+    with pytest.raises(HTTPException) as err:
+        privacy_service.delete_account(admins[0], {"admin"}, delete_sign_in=lambda uid: None)
+    assert err.value.status_code == 409

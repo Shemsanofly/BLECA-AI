@@ -4,7 +4,7 @@ import { I18nProvider } from "@/lib/i18n";
 import { Connection } from "@/components/connection";
 
 export const metadata: Metadata = {
-  title: { default: "BLECA AI", template: "%s · BLECA AI" },
+  // No title here: each page renders its own <title> (see lib/use-title.tsx).
   description: "Learn. Build. Get mentored. Get certified.",
   applicationName: "BLECA AI",
   icons: { icon: "/icons/icon.svg", apple: "/icons/apple-touch-icon.png" },

@@ -1,14 +1,18 @@
 "use client";
+import { useEffect, useState } from "react";
 import Link from "next/link";
 import { useT } from "@/lib/i18n";
 import { BookIcon, ChatIcon, Logo, MapIcon } from "@/components/icons";
 import { LanguageToggle } from "@/components/language-toggle";
-import { ButtonLink } from "@/components/ui";
+import { Alert, ButtonLink } from "@/components/ui";
+import { PageTitle } from "@/lib/use-title";
 
 export default function Home() {
   // Signed-in visitors never see this page: the middleware sends them to the dashboard.
   // Not loading the Supabase client here keeps the first page light on slow connections.
   const { t } = useT();
+  const [deleted, setDeleted] = useState(false);
+  useEffect(() => { setDeleted(new URLSearchParams(window.location.search).get("deleted") === "1"); }, []);
 
   const features = [
     { icon: <MapIcon />, title: t("featRoadmapTitle"), body: t("featRoadmap") },
@@ -18,6 +22,7 @@ export default function Home() {
 
   return (
     <div className="min-h-screen bg-gradient-to-b from-brand-50 via-white to-slate-50">
+      <PageTitle />
       <header className="mx-auto flex max-w-5xl items-center justify-between px-4 py-4">
         <Logo />
         <div className="flex items-center gap-2">
@@ -26,6 +31,7 @@ export default function Home() {
         </div>
       </header>
       <main id="main" className="mx-auto max-w-5xl px-4 pb-16">
+        {deleted && <Alert tone="success" className="mx-auto mt-4 max-w-xl">{t("accountDeleted")}</Alert>}
         <section className="mx-auto max-w-2xl py-12 text-center sm:py-20">
           <p className="mb-3 inline-block rounded-full bg-brand-100 px-3 py-1 text-xs font-semibold text-brand-800">{t("tagline")}</p>
           <h1 className="text-3xl font-bold tracking-tight text-slate-900 sm:text-5xl">
@@ -46,6 +52,11 @@ export default function Home() {
             </div>
           ))}
         </section>
+        <footer className="mt-12 text-center text-sm text-slate-600">
+          <Link href="/privacy" className="hover:text-brand-700 hover:underline">{t("privacyNotice")}</Link>
+          {" · "}
+          <Link href="/verify" className="hover:text-brand-700 hover:underline">{t("verifyTitle")}</Link>
+        </footer>
       </main>
     </div>
   );

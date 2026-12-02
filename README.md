@@ -23,6 +23,7 @@ an AI tutor. See [DEPLOY.md](DEPLOY.md) to get running and
 - Earn a certificate when a course is complete, print it, and share a link anyone
   can use to verify it.
 - Install the app on a phone; recently visited pages open without a connection.
+- Read the privacy notice, download all their data, and delete their account.
 
 ## Staff features
 

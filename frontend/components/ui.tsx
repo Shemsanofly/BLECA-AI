@@ -60,7 +60,9 @@ export const Label = ({ children }: { children: React.ReactNode }) => <span clas
  * by aria-describedby, so screen readers announce "label, value, hint" cleanly even when
  * the control contains its own buttons (e.g. show/hide password).
  */
-export function Field({ label, hint, children, className = "" }: { label: React.ReactNode; hint?: React.ReactNode; children: React.ReactElement; className?: string }) {
+type FieldControl = React.ReactElement<{ id?: string; "aria-describedby"?: string }>;
+
+export function Field({ label, hint, children, className = "" }: { label: React.ReactNode; hint?: React.ReactNode; children: FieldControl; className?: string }) {
   const autoId = useId();
   const id: string = children.props.id ?? autoId;
   const hintId = `${id}-hint`;

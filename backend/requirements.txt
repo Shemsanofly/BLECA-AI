@@ -8,5 +8,6 @@ supabase>=2.7
 cachetools>=5.5
 google-genai>=1.0
 pypdf>=5.0
+sentry-sdk[fastapi]>=2.20
 python-multipart>=0.0.34
 pytest>=8.0

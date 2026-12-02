@@ -26,3 +26,17 @@ services:
         value: gemini-embedding-001
       - key: FRONTEND_ORIGINS
         sync: false
+      # Optional: email notifications (see DEPLOY.md). Leave SMTP_HOST unset for in-app only.
+      - key: APP_URL
+        sync: false
+      - key: SMTP_HOST
+        sync: false
+      - key: SMTP_USERNAME
+        sync: false
+      - key: SMTP_PASSWORD
+        sync: false
+      - key: SMTP_FROM
+        sync: false
+      # Optional: error reporting with any Sentry-compatible service (Sentry, GlitchTip).
+      - key: SENTRY_DSN
+        sync: false

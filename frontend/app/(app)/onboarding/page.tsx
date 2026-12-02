@@ -1,5 +1,6 @@
 "use client";
 import { useEffect, useMemo, useState } from "react";
+import Link from "next/link";
 import { api, post, put } from "@/lib/api";
 import { useT } from "@/lib/i18n";
 import type { ProfileAnalysis, ProfileState } from "@/lib/types";
@@ -88,7 +89,7 @@ export default function Onboarding() {
           </div>
           <label className="flex cursor-pointer items-start gap-3 rounded-xl border border-slate-200 bg-slate-50 p-3 text-sm">
             <input type="checkbox" className="mt-0.5 h-4 w-4" checked={consent} onChange={(e) => setConsent(e.target.checked)} />
-            <span className="text-slate-700">{t("consent")}</span>
+            <span className="text-slate-700">{t("consent")} <Link href="/privacy" target="_blank" className="font-medium text-brand-700 underline">{t("readPrivacy")}</Link></span>
           </label>
           <ErrorText msg={err} />
           <Button className="w-full" loading={busy} disabled={!consent}><UserIcon size={18} />{t("continue")}</Button>

@@ -69,7 +69,20 @@ release (git commit), who ran it, and any failures.
 - [ ] As mentor, add a session; the learner sees it on the dashboard and is notified.
 - [ ] As admin, revoke the certificate; its verification page now says "revoked". Reinstate it.
 
-## 6. Phone and slow connection
+## 6. Privacy, security and monitoring
+
+- [ ] `/privacy` shows the notice in English and Kiswahili, with your contact address.
+- [ ] On the Account page, "Download my data" saves a JSON file containing the learner's
+      profile, progress, results and Tutor questions (and no correct answers).
+- [ ] Create a throwaway learner, delete it from its Account page: you land on the start
+      page with a confirmation, the account can no longer log in, and in Supabase Auth
+      the user is gone.
+- [ ] Open the browser console on a few pages: no "Content Security Policy" errors.
+- [ ] If `SENTRY_DSN` is set: run `throw new Error("staging test")` from the browser
+      console inside `setTimeout`, and check the error appears in Sentry/GlitchTip without
+      any name or email address.
+
+## 7. Phone and slow connection
 
 - [ ] On an Android phone: open the site, "Add to Home screen", launch it.
 - [ ] Visit a few pages, turn on airplane mode, reopen one: it loads, and an offline
@@ -77,7 +90,7 @@ release (git commit), who ran it, and any failures.
 - [ ] In Chrome DevTools, throttle to "Slow 4G" and check the dashboard and a lesson
       load in a reasonable time.
 
-## 7. Afterwards
+## 8. Afterwards
 
 - [ ] Check backend logs for errors during the run.
 - [ ] Check `ai_agent_runs` for failed or blocked AI calls.
