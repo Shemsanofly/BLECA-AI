@@ -7,7 +7,7 @@ from sqlalchemy import create_engine
 
 from app.core import db as db_module
 from app.services import (assessment_service, certificate_service, mentoring_service,
-                          review_service)
+                          notification_service, results_service, review_service)
 
 
 def _id() -> str:
@@ -15,7 +15,9 @@ def _id() -> str:
 
 
 SCHEMA = [
-    "create table profiles (id text primary key, full_name text not null, email text, preferred_language text default 'en')",
+    "create table profiles (id text primary key, full_name text not null, email text, preferred_language text default 'en', email_notifications boolean default 1)",
+    "create table notifications (id text primary key default (lower(hex(randomblob(16)))), user_id text, kind text, params JSON, link text, "
+    "read_at text, emailed_at text, created_at text default (strftime('%Y-%m-%dT%H:%M:%f', 'now')))",
     "create table user_roles (user_id text references profiles(id), role text, primary key (user_id, role))",
     "create table audit_log (id integer primary key, actor_id text, action text, entity text, entity_id text, details JSON)",
     "create table learner_profiles (user_id text primary key references profiles(id), interests JSON, goals text)",
@@ -47,7 +49,8 @@ def database(monkeypatch):
         for statement in SCHEMA:
             c.exec_driver_sql(statement)
     database = db_module.Database(engine)
-    for module in (assessment_service, certificate_service, mentoring_service, review_service):
+    for module in (assessment_service, certificate_service, mentoring_service, notification_service,
+                   results_service, review_service):
         monkeypatch.setattr(module, "get_db", lambda: database)
     return database
 
@@ -212,3 +215,96 @@ def test_mentoring_flow(database):
     mentoring_service.end(web, {"mentor"}, assignment["id"])
     assert mentoring_service.my_mentor(learner) is None
     assert mentoring_service.my_mentees(web) == []
+
+
+# ---------- notifications ----------
+
+def _kinds(db, user):
+    return [n["kind"] for n in notification_service.list_for(user)["items"]]
+
+
+def test_actions_notify_the_people_affected(database):
+    admin = _person(database, "Admin", ("admin",))
+    learner = _person(database, "Amina", ("learner",))
+    mentor = _person(database, "Neema", ("mentor",))
+    mentoring_service.save_mentor_profile(mentor, {"bio": "", "expertise": ["web"], "capacity": 2, "is_active": True})
+    assignment = mentoring_service.assign(admin, learner, mentor)
+    mentoring_service.add_session(mentor, assignment["id"], datetime(2026, 12, 20, 15, tzinfo=timezone.utc), "")
+    mentoring_service.end(mentor, {"mentor"}, assignment["id"])
+    assert _kinds(database, learner) == ["mentorship_ended", "session_scheduled", "mentor_assigned"]
+    assert _kinds(database, mentor) == ["mentee_assigned"]  # the mentor ended it, so isn't told
+
+    course = _id()
+    database.table("courses").insert({"id": course, "title": "Python", "status": "published"}).execute()
+    cert = certificate_service.ensure_certificate(learner, course)
+    certificate_service.ensure_certificate(learner, course)  # already issued: no second notice
+    latest = notification_service.list_for(learner)["items"][0]
+    assert latest["kind"] == "certificate_issued" and latest["link"] == f"/certificates/{cert['code']}"
+    assert _kinds(database, learner).count("certificate_issued") == 1
+
+    attempt = _placement(database, learner)
+    assessment_service.finalize(learner, attempt, review=None)
+    review_service.submit_review(admin, attempt, {"q2": {"points": 3, "comment": "Great"}})
+    review = notification_service.list_for(learner)["items"][0]
+    assert review["kind"] == "review_completed" and review["params"] == {"assessment_title": "Placement", "score": 100}
+
+
+def test_unread_count_and_mark_read(database):
+    learner = _person(database, "Amina")
+    for _ in range(3):
+        notification_service.notify(learner, "mentor_assigned", {"mentor_name": "Neema"}, "/dashboard")
+    data = notification_service.list_for(learner)
+    assert data["unread"] == 3 and data["email_enabled"] is False
+    notification_service.mark_read(learner, [data["items"][0]["id"]])
+    assert notification_service.list_for(learner)["unread"] == 2
+    notification_service.mark_read(learner, None)
+    assert notification_service.list_for(learner)["unread"] == 0
+    with pytest.raises(HTTPException):
+        notification_service.mark_read(learner, ["not-a-uuid"])
+
+
+def test_notify_never_breaks_the_action(database, monkeypatch):
+    learner = _person(database, "Amina")
+    notification_service.notify(learner, "no_such_kind", {})            # unknown kinds are ignored
+    monkeypatch.setattr(notification_service, "get_db", lambda: (_ for _ in ()).throw(RuntimeError("db down")))
+    notification_service.notify(learner, "mentor_assigned", {"mentor_name": "x"})  # logged, not raised
+
+
+def test_email_respects_language_and_opt_out(database, monkeypatch):
+    sent = []
+    settings = type("S", (), {"smtp_host": "smtp.example.org", "smtp_from": "BLECA <no-reply@example.org>",
+                              "app_url": "https://app.example.org/"})()
+    monkeypatch.setattr(notification_service, "get_settings", lambda: settings)
+    monkeypatch.setattr(notification_service, "_send", lambda to, subject, body: sent.append((to, subject, body)))
+    monkeypatch.setattr(notification_service, "_email_pool", type("Now", (), {"submit": staticmethod(lambda fn, *a: fn(*a))})())
+
+    swahili = _person(database, "Baraka", email="baraka@example.org")
+    database.table("profiles").update({"preferred_language": "sw"}).eq("id", swahili).execute()
+    notification_service.notify(swahili, "certificate_issued", {"course_title": "Python", "code": "C"}, "/certificates/C")
+    assert sent == [("baraka@example.org", "Umepata cheti",
+                     "Hongera! Umekamilisha Python na umepata cheti.\n\nhttps://app.example.org/certificates/C")]
+    assert notification_service.list_for(swahili)["items"][0]["kind"] == "certificate_issued"
+    assert database.fetch_one("select emailed_at from notifications")["emailed_at"]
+
+    opted_out = _person(database, "Neema", email="neema@example.org")
+    notification_service.set_email_preference(opted_out, False)
+    no_email = _person(database, "No Email")
+    notification_service.notify(opted_out, "mentor_assigned", {"mentor_name": "x"})
+    notification_service.notify(no_email, "mentor_assigned", {"mentor_name": "x"})
+    assert len(sent) == 1  # still only the first email
+    assert notification_service.list_for(opted_out)["email_notifications"] is False
+
+
+def test_results_show_scores_and_feedback_but_not_answers(database):
+    learner = _person(database, "Amina")
+    attempt = _placement(database, learner)
+    assessment_service.finalize(learner, attempt, review=None)
+    [pending] = results_service.my_results(learner)
+    assert pending["needs_review"] is True and pending["score"] == 25.0
+    assert pending["written"] == [{"prompt": "What is a loop?", "answer": "It runs code again", "max": 3.0,
+                                   "points": None, "source": "pending", "comment": None}]
+    review_service.submit_review(_person(database, "T", ("instructor",)), attempt, {"q2": {"points": 2, "comment": "Close"}})
+    [done] = results_service.my_results(learner)
+    assert done["score"] == 75.0 and done["written"][0]["comment"] == "Close" and done["written"][0]["points"] == 2
+    assert "reference_answer" not in str(done) and "Repeats code" not in str(done)
+    assert results_service.my_results(_person(database, "Someone else")) == []

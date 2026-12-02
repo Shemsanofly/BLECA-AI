@@ -6,7 +6,7 @@ import { useMe } from "@/lib/me";
 import { useT } from "@/lib/i18n";
 import { formatDate } from "@/lib/format";
 import type { Certificate, MyMentor, ProfileState } from "@/lib/types";
-import { CheckIcon, ChevronRightIcon, LockIcon, ShieldIcon, TrophyIcon, UserIcon } from "@/components/icons";
+import { CheckIcon, ChevronRightIcon, ClipboardIcon, LockIcon, ShieldIcon, TrophyIcon, UserIcon } from "@/components/icons";
 import { Badge, ButtonLink, Card, ErrorText, PageHeader, PageSkeleton, ProgressBar } from "@/components/ui";
 
 export default function Dashboard() {
@@ -176,6 +176,12 @@ export default function Dashboard() {
               </div>
             )}
           </Card>
+
+          <Link href="/results" className="flex items-center gap-3 rounded-2xl border border-slate-200 bg-white p-4 shadow-sm hover:border-brand-300">
+            <ClipboardIcon className="shrink-0 text-brand-700" />
+            <span className="flex-1 font-semibold">{t("myResults")}</span>
+            <ChevronRightIcon size={18} className="shrink-0 text-slate-400" />
+          </Link>
 
           <h2 className="pt-2 font-semibold">{t("myCertificates")}</h2>
           {certs.length === 0 ? <Card><p className="text-sm text-slate-600">{t("noCertificates")}</p></Card> : (

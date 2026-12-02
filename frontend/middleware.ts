@@ -2,7 +2,7 @@ import { createServerClient, type CookieOptions } from "@supabase/ssr";
 import { NextResponse, type NextRequest } from "next/server";
 
 /** Pages that need a signed-in user. */
-const PROTECTED = ["/dashboard", "/courses", "/roadmap", "/tutor", "/admin", "/onboarding", "/assessment", "/mentor", "/certificates"];
+const PROTECTED = ["/dashboard", "/courses", "/roadmap", "/tutor", "/admin", "/onboarding", "/assessment", "/mentor", "/certificates", "/results"];
 /** Pages a signed-in user has no reason to see. */
 const SIGNED_OUT_ONLY = ["/", "/login", "/signup"];
 

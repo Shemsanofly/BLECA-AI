@@ -17,6 +17,9 @@ an AI tutor. See [DEPLOY.md](DEPLOY.md) to get running and
 - Lessons and tutor replies support Markdown formatting.
 - Reset a forgotten password by email.
 - See their mentor and upcoming mentoring sessions.
+- See all their assessment scores and reviewers' feedback under "My results", and
+  get notified (in the app, and by email if configured) about reviews, mentoring
+  and certificates.
 - Earn a certificate when a course is complete, print it, and share a link anyone
   can use to verify it.
 - Install the app on a phone; recently visited pages open without a connection.
@@ -37,7 +40,9 @@ an AI tutor. See [DEPLOY.md](DEPLOY.md) to get running and
 
 For local setup, install PostgreSQL, create a private `bleca_ai` database and
 `bleca_ai_app` login, then set `DATABASE_URL` in `backend/.env`. Run
-`scripts/local-db.ps1 -IncludeDemoSeed` to create the schema and demo content.
+`scripts/local-db.ps1 -IncludeDemoSeed` to create the schema and demo content
+(it runs the backend's migration runner, `python -m app.migrate`, which hosted
+deployments also run on start-up).
 Supabase remains the sign-in provider and private PDF store; application data
 uses PostgreSQL directly. See [backend/README.md](backend/README.md) and
 [DEPLOY.md](DEPLOY.md) for setup and service commands.

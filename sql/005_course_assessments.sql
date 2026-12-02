@@ -47,4 +47,4 @@ begin
 
   return v_assessment_id;
 end
-$$;\n
+$$;

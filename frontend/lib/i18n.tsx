@@ -127,6 +127,17 @@ const en = {
   offlineTitle: "You're offline", offlineBody: "Check your connection, then try again. Pages you opened recently still work offline.",
   offlineBanner: "You're offline. Some things won't load until you reconnect.",
   skipToContent: "Skip to main content",
+  notifications: "Notifications", noNotifications: "You're all caught up.", emailMe: "Also email me",
+  emailUnavailable: "Email notifications are not set up on this server yet.", unreadCount: "{count} unread",
+  notif_review_completed: "Your answers in {assessment_title} were reviewed. Your score is now {score}%.",
+  notif_mentor_assigned: "{mentor_name} is now your mentor.", notif_mentee_assigned: "{learner_name} is now your mentee.",
+  notif_session_scheduled: "{mentor_name} added a mentoring session on {when}.", notif_mentorship_ended: "Your mentorship with {name} has ended.",
+  notif_certificate_issued: "You earned a certificate for {course_title}.",
+  myResults: "My results", resultsIntro: "Your assessment scores and reviewers' feedback on your written answers.",
+  noResults: "You haven't submitted an assessment yet.", placementAssessment: "Placement assessment",
+  waitingReview: "Waiting for review", reviewedOn: "Reviewed {date}", yourAnswer: "Your answer", reviewerFeedback: "Reviewer's feedback",
+  pointsOf: "{points} of {max} points", notPassed: "Not passed yet", resultsPendingNote: "A reviewer will grade your written answers. We'll notify you when your score is updated.",
+  viewResults: "View my results", seeAll: "See all",
 } as const;
 
 type Dictionary = Record<keyof typeof en, string>;
@@ -256,6 +267,17 @@ const sw: Dictionary = {
   offlineTitle: "Huna mtandao", offlineBody: "Angalia muunganisho wako, kisha ujaribu tena. Kurasa ulizofungua karibuni bado zinafanya kazi bila mtandao.",
   offlineBanner: "Huna mtandao. Baadhi ya vitu havitapakia hadi uunganishwe tena.",
   skipToContent: "Ruka hadi maudhui makuu",
+  notifications: "Arifa", noNotifications: "Hakuna arifa mpya.", emailMe: "Nitumie pia kwa barua pepe",
+  emailUnavailable: "Arifa za barua pepe bado hazijawekwa kwenye seva hii.", unreadCount: "{count} hazijasomwa",
+  notif_review_completed: "Majibu yako katika {assessment_title} yamekaguliwa. Matokeo yako sasa ni {score}%.",
+  notif_mentor_assigned: "{mentor_name} sasa ni mshauri wako.", notif_mentee_assigned: "{learner_name} sasa ni mwanafunzi wako.",
+  notif_session_scheduled: "{mentor_name} ameongeza kikao cha ushauri tarehe {when}.", notif_mentorship_ended: "Ushauri wako na {name} umemalizika.",
+  notif_certificate_issued: "Umepata cheti cha {course_title}.",
+  myResults: "Matokeo yangu", resultsIntro: "Alama za tathmini zako na maoni ya wakaguzi kuhusu majibu yako ya maandishi.",
+  noResults: "Bado hujawasilisha tathmini yoyote.", placementAssessment: "Tathmini ya awali",
+  waitingReview: "Inasubiri ukaguzi", reviewedOn: "Imekaguliwa {date}", yourAnswer: "Jibu lako", reviewerFeedback: "Maoni ya mkaguzi",
+  pointsOf: "Alama {points} kati ya {max}", notPassed: "Bado haijafaulu", resultsPendingNote: "Mkaguzi ataweka alama kwa majibu yako ya maandishi. Tutakujulisha matokeo yako yakisasishwa.",
+  viewResults: "Tazama matokeo yangu", seeAll: "Tazama zote",
 };
 
 type Lang = "en" | "sw";

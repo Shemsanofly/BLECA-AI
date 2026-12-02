@@ -6,6 +6,7 @@ from uuid import UUID
 from fastapi import HTTPException
 
 from app.core.db import get_db
+from app.services import notification_service
 
 _ACTIVE = ["approved", "active"]
 
@@ -108,6 +109,11 @@ def assign(admin_id: str, learner_id: str, mentor_id: str) -> dict:
     }).execute().data[0]
     db.table("audit_log").insert({"actor_id": admin_id, "action": "assign_mentor", "entity": "mentor_assignments",
                                   "entity_id": row["id"], "details": {"learner_id": learner_id, "mentor_id": mentor_id}}).execute()
+    names = _names(db, [learner_id, mentor_id])
+    notification_service.notify(learner_id, "mentor_assigned",
+                                {"mentor_name": names.get(mentor_id, {}).get("full_name", "")}, "/dashboard")
+    notification_service.notify(mentor_id, "mentee_assigned",
+                                {"learner_name": names.get(learner_id, {}).get("full_name", "")}, "/mentor")
     return row
 
 
@@ -136,6 +142,15 @@ def end(actor_id: str, roles, assignment_id: str) -> None:
     db.table("mentor_assignments").update({"status": "ended", "ended_at": _now()}).eq("id", assignment_id).execute()
     db.table("audit_log").insert({"actor_id": actor_id, "action": "end_mentorship", "entity": "mentor_assignments",
                                   "entity_id": assignment_id, "details": {}}).execute()
+    learner_id, mentor_id = rows[0]["learner_id"], rows[0]["mentor_id"]
+    names = _names(db, [learner_id, mentor_id])
+    # Tell whoever did not end it (both, if an admin did).
+    if actor_id != learner_id:
+        notification_service.notify(learner_id, "mentorship_ended",
+                                    {"name": names.get(mentor_id, {}).get("full_name", "")}, "/dashboard")
+    if actor_id != mentor_id:
+        notification_service.notify(mentor_id, "mentorship_ended",
+                                    {"name": names.get(learner_id, {}).get("full_name", "")}, "/mentor")
 
 
 # ---- Sessions ----
@@ -152,14 +167,20 @@ def _sessions(db, assignment_ids: list[str]) -> dict[str, list[dict]]:
 def add_session(mentor_id: str, assignment_id: str, scheduled_at: datetime, notes: str) -> dict:
     db = get_db()
     assignment_id = _uuid(assignment_id, "Mentorship")
-    owned = (db.table("mentor_assignments").select("id").eq("id", assignment_id).eq("mentor_id", mentor_id)
+    owned = (db.table("mentor_assignments").select("id,learner_id").eq("id", assignment_id).eq("mentor_id", mentor_id)
              .in_("status", _ACTIVE).limit(1).execute().data)
     if not owned:
         raise HTTPException(404, "Mentorship not found.")
-    return db.table("mentor_sessions").insert({
+    session = db.table("mentor_sessions").insert({
         "assignment_id": assignment_id, "scheduled_at": scheduled_at.isoformat(),
         "notes": notes.strip() or None, "created_by": mentor_id,
     }).execute().data[0]
+    mentor_name = _names(db, [mentor_id]).get(mentor_id, {}).get("full_name", "")
+    notification_service.notify(owned[0]["learner_id"], "session_scheduled", {
+        "mentor_name": mentor_name, "scheduled_at": scheduled_at.isoformat(),
+        "when": scheduled_at.astimezone(timezone.utc).strftime("%Y-%m-%d %H:%M UTC"),
+    }, "/dashboard")
+    return session
 
 
 # ---- What each side sees ----

@@ -113,8 +113,9 @@ export function AssessmentForm({ courseId }: { courseId?: string }) {
           </div>}
         </div>
       )}
-      {result.short_answers_pending && <Alert tone="warning">{t("pendingReview")}</Alert>}
+      {result.short_answers_pending && <Alert tone="warning">{t("resultsPendingNote")}</Alert>}
       <ButtonLink href="/roadmap" className="w-full">{t("stepRoadmap")}</ButtonLink>
+      {result.short_answers_pending && <ButtonLink href="/results" variant="outline" className="w-full">{t("viewResults")}</ButtonLink>}
     </Card>
   );
 

@@ -84,3 +84,34 @@ test("visited pages still open offline", async ({ page, context }) => {
   await expect(page.getByRole("heading", { name: "You're offline" })).toBeVisible();
   await context.setOffline(false);
 });
+
+test("the learner is notified of a review and sees the feedback in My results", async ({ page, context }) => {
+  await logIn(page, "learner");
+  await expect(page).toHaveURL(/\/dashboard$/);
+  await page.goto("/results");
+  await expect(page.getByText("Waiting for review").first()).toBeVisible();
+
+  await context.clearCookies();
+  await logIn(page, "admin");
+  await expect(page).toHaveURL(/\/dashboard$/);
+  await page.goto("/admin/reviews/55555555-5555-4555-8555-555555555555");
+  await page.getByLabel("Points (out of 3)").fill("3");
+  await page.getByLabel("Comment for the learner (optional)").fill("Exactly right.");
+  await page.getByRole("button", { name: "Save grades" }).click();
+  await expect(page.getByText("Grades saved and score updated")).toBeVisible();
+
+  await context.clearCookies();
+  await logIn(page, "learner");
+  await expect(page).toHaveURL(/\/dashboard$/);
+  const bell = page.getByRole("button", { name: /Notifications, 1 unread/ });
+  await expect(bell).toBeVisible();
+  await bell.click();
+  const panel = page.getByRole("region", { name: "Notifications" });
+  await expect(panel.getByText("Your answers in Placement assessment were reviewed. Your score is now 100%.")).toBeVisible();
+  await panel.getByLabel("Also email me").uncheck();
+  await panel.getByRole("link", { name: /were reviewed/ }).click();
+  await expect(page).toHaveURL(/\/results$/);
+  await expect(page.getByText("Exactly right.")).toBeVisible();
+  await expect(page.getByText("3 of 3 points")).toBeVisible();
+  await expect(page.getByRole("button", { name: "Notifications" })).toBeVisible(); // nothing unread now
+});

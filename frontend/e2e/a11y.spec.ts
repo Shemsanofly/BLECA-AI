@@ -20,10 +20,15 @@ test("public pages", async ({ page }) => {
 test("learner pages", async ({ page }) => {
   await logIn(page, "learner");
   await expect(page).toHaveURL(/\/dashboard$/);
-  for (const path of ["/dashboard", "/courses", "/courses/c1", "/roadmap", "/onboarding", "/certificates/BLECA-ABCD-EFGH-JKLM-NPQR"]) {
+  for (const path of ["/dashboard", "/courses", "/courses/c1", "/roadmap", "/onboarding", "/results", "/certificates/BLECA-ABCD-EFGH-JKLM-NPQR"]) {
     await page.goto(path);
     await audit(page, path);
   }
+  await page.goto("/dashboard");
+  await page.getByRole("button", { name: /^Notifications/ }).click();
+  await expect(page.getByRole("region", { name: "Notifications" })).toBeVisible();
+  await audit(page, "notifications panel");
+  await page.keyboard.press("Escape");
   await page.goto("/courses/c1/assessment");
   await page.getByRole("button", { name: "Start" }).click();
   await audit(page, "course quiz");
