@@ -87,8 +87,27 @@ class Database:
 
     @contextmanager
     def transaction(self) -> Iterator[Connection]:
+        """Group several statements so they all commit, or all roll back, together."""
         with self.engine.begin() as connection:
             yield connection
+
+    @contextmanager
+    def _connection(self, connection: Connection | None) -> Iterator[Connection]:
+        """Reuse a caller's connection, or open a short-lived read connection."""
+        if connection is not None:
+            yield connection
+        else:
+            with self.engine.connect() as fresh:
+                yield fresh
+
+    @contextmanager
+    def _transaction(self, connection: Connection | None) -> Iterator[Connection]:
+        """Reuse a caller's transaction, or run the statement in its own transaction."""
+        if connection is not None:
+            yield connection
+        else:
+            with self.engine.begin() as fresh:
+                yield fresh
 
 
 @dataclass
@@ -220,7 +239,8 @@ class TableQuery:
         return self
 
     def _load_rows(self, table: SQLTable, projection: str, filters=None,
-                   orderings=None, row_limit=None) -> list[dict[str, Any]]:
+                   orderings=None, row_limit=None,
+                   connection: Connection | None = None) -> list[dict[str, Any]]:
         fields, relations = _split_projection(projection)
         select_all = not fields or "*" in fields
         columns = list(table.c) if select_all else [table.c[name] for name in fields if name in table.c]
@@ -244,23 +264,24 @@ class TableQuery:
                 columns.append(table.c[join_column])
                 hidden_columns.add(join_column)
             relation_specs.append((relation, sub_projection, related, forward, reverse))
-        with self.database.engine.connect() as connection:
-            statement = select(*columns).select_from(table)
-            if filters:
-                from sqlalchemy import and_
-                statement = statement.where(and_(*filters))
-            if orderings:
-                statement = statement.order_by(*orderings)
-            if row_limit is not None:
-                statement = statement.limit(row_limit)
-            rows = [_normalize(dict(row)) for row in connection.execute(statement).mappings().all()]
+        statement = select(*columns).select_from(table)
+        if filters:
+            from sqlalchemy import and_
+            statement = statement.where(and_(*filters))
+        if orderings:
+            statement = statement.order_by(*orderings)
+        if row_limit is not None:
+            statement = statement.limit(row_limit)
+        with self.database._connection(connection) as active:
+            rows = [_normalize(dict(row)) for row in active.execute(statement).mappings().all()]
         if relation_specs and rows:
             for relation, sub_projection, related, forward, reverse in relation_specs:
                 if forward:
                     for row in rows:
                         local = row.get(forward["constrained_columns"][0])
                         sub_filters = [related.c[forward["referred_columns"][0]] == local]
-                        result = self._load_rows(related, sub_projection, sub_filters) if local is not None else []
+                        result = (self._load_rows(related, sub_projection, sub_filters, connection=connection)
+                                  if local is not None else [])
                         row[relation] = result[0] if result else None
                     continue
                 parent_column = reverse["referred_columns"][0]
@@ -268,17 +289,20 @@ class TableQuery:
                 for row in rows:
                     parent_value = row.get(parent_column)
                     sub_filters = [related.c[child_column] == parent_value]
-                    row[relation] = (self._load_rows(related, sub_projection, sub_filters)
+                    row[relation] = (self._load_rows(related, sub_projection, sub_filters,
+                                                     connection=connection)
                                      if parent_value is not None else [])
         for row in rows:
             for column in hidden_columns:
                 row.pop(column, None)
         return rows
 
-    def execute(self) -> QueryResult:
+    def execute(self, connection: Connection | None = None) -> QueryResult:
+        """Run the query. Pass ``connection`` (from ``Database.transaction()``) to
+        make it part of a larger transaction; otherwise it runs on its own."""
         if self.operation == "select":
             rows = self._load_rows(self.table_def, self.projection, self.filters,
-                                   self.orderings, self.row_limit)
+                                   self.orderings, self.row_limit, connection)
             return QueryResult(rows, len(rows) if self.count_exact else None)
         if self.operation == "insert":
             statement = self.table_def.insert().values(self.values).returning(*self.table_def.c)
@@ -304,8 +328,8 @@ class TableQuery:
             statement = update(self.table_def).where(*self.filters).values(**self.values).returning(*self.table_def.c)
         else:
             statement = delete(self.table_def).where(*self.filters).returning(*self.table_def.c)
-        with self.database.engine.begin() as connection:
-            rows = [_normalize(dict(row)) for row in connection.execute(statement).mappings().all()]
+        with self.database._transaction(connection) as active:
+            rows = [_normalize(dict(row)) for row in active.execute(statement).mappings().all()]
         return QueryResult(rows, len(rows) if self.count_exact else None)
 
 

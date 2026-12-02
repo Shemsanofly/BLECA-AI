@@ -145,6 +145,24 @@ export default function CourseManagementPage() {
 
   useEffect(() => { if (isStaff) loadCourses(); }, [isStaff, loadCourses]);
 
+  // Indexing runs in the background on the server. While any material is
+  // processing, refresh just the materials list so other unsaved edits stay intact.
+  const courseId = course?.id;
+  const indexing = !!course?.learning_materials.some((m) => m.ingest_status === "processing");
+  useEffect(() => {
+    if (!courseId || !indexing) return;
+    const timer = setInterval(async () => {
+      try {
+        const fresh = await api<ManagedCourse>(`/admin/courses/${encodeURIComponent(courseId)}`);
+        setCourse((current) => current && current.id === fresh.id
+          ? { ...current, learning_materials: fresh.learning_materials } : current);
+      } catch {
+        // Keep polling; a transient network error should not stop the status updates.
+      }
+    }, 4000);
+    return () => clearInterval(timer);
+  }, [courseId, indexing]);
+
   /** Run an action, showing a spinner only on the control identified by `key`. */
   async function act(key: string, fn: () => Promise<void>, success?: TranslationKey) {
     setBusy((b) => new Set(b).add(key)); setError("");
@@ -510,8 +528,21 @@ export default function CourseManagementPage() {
                   {course.learning_materials.map((material) => (
                     <div key={material.id} className="flex items-center justify-between gap-3 rounded-lg border p-3">
                       <div><p className="text-sm font-medium">{material.title}</p>
-                        <Badge tone={material.is_approved ? "green" : "amber"} className="mt-1">{material.is_approved && <CheckIcon size={12} />}{material.is_approved ? t("approved") : t("waitingApproval")}</Badge></div>
-                      {!material.is_approved && <Button type="button" variant="outline" loading={isBusy(`material:${material.id}`)} onClick={() => approveMaterial(material.id)}>{t("approveAndIndex")}</Button>}
+                        {material.ingest_status === "processing" ? (
+                          <Badge tone="blue" className="mt-1">{t("indexing")}</Badge>
+                        ) : material.ingest_status === "failed" ? (
+                          <div className="mt-1 space-y-1">
+                            <Badge tone="red">{t("indexFailed")}</Badge>
+                            {material.ingest_error && <p className="text-xs text-red-700">{material.ingest_error}</p>}
+                          </div>
+                        ) : (
+                          <Badge tone={material.is_approved ? "green" : "amber"} className="mt-1">{material.is_approved && <CheckIcon size={12} />}{material.is_approved ? t("approved") : t("waitingApproval")}</Badge>
+                        )}</div>
+                      {material.ingest_status !== "processing" && (!material.is_approved || material.ingest_status === "failed") && (
+                        <Button type="button" variant="outline" loading={isBusy(`material:${material.id}`)} onClick={() => approveMaterial(material.id)}>
+                          {material.ingest_status === "failed" ? t("retryIndex") : t("approveAndIndex")}
+                        </Button>
+                      )}
                     </div>
                   ))}
                 </div>

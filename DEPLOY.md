@@ -141,7 +141,9 @@ values ('<your-auth-user-uuid>', 'admin');
 
 Walk through onboarding and placement, profile analysis, course authoring,
 material upload/approval, roadmap generation, enrollment, lesson completion,
-and tutor questions. Confirm private PDF operations use the Storage bucket and
+and tutor questions. Approving a material starts indexing in the background:
+the admin page shows "Indexing…" until it is ready, or the error and a retry
+button if it fails. Confirm private PDF operations use the Storage bucket and
 application records appear in the local PostgreSQL database.
 
 The browser uses Supabase Auth only. All application data goes through FastAPI;

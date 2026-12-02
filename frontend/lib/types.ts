@@ -11,7 +11,11 @@ export interface CourseDetail extends Omit<Course, "enrolled"> {
   completed_at: string | null;
   assessment: { title: string; pass_mark: number; best_score: number | null; passed: boolean } | null;
 }
-export interface ManagedMaterial { id: string; title: string; mime_type: string | null; is_approved: boolean; uploaded_by: string | null; created_at: string }
+export type IngestStatus = "pending" | "processing" | "ready" | "failed";
+export interface ManagedMaterial {
+  id: string; title: string; mime_type: string | null; is_approved: boolean;
+  ingest_status: IngestStatus; ingest_error: string | null; uploaded_by: string | null; created_at: string;
+}
 export interface ManagedCourse {
   id: string; title: string; description: string | null; level: string | null; language: "en" | "sw";
   status: "draft" | "published" | "archived"; created_by: string | null;

@@ -1,6 +1,6 @@
 import asyncio
 
-from fastapi import APIRouter, Depends, File, Form, HTTPException, Response, UploadFile
+from fastapi import APIRouter, BackgroundTasks, Depends, File, Form, HTTPException, Response, UploadFile
 
 from app.core.security import CurrentUser, require_roles
 from app.schemas.course_management import (
@@ -138,11 +138,14 @@ async def restore_course(course_id: str, user: CurrentUser = Depends(require_rol
     return await asyncio.to_thread(svc.set_course_archived, user.id, course_id, False)
 
 
-@router.post("/{course_id}/materials/{material_id}/approve-and-ingest")
-async def approve_material(course_id: str, material_id: str, user: CurrentUser = staff):
+@router.post("/{course_id}/materials/{material_id}/approve-and-ingest", status_code=202)
+async def approve_material(course_id: str, material_id: str, background: BackgroundTasks,
+                           user: CurrentUser = staff):
+    """Start indexing in the background; poll the course to see ingest_status."""
     material = await asyncio.to_thread(svc.ensure_material_access, user.id, user.roles, material_id)
     if material["course_id"] != course_id:
         raise HTTPException(404, "Material not found in this course.")
     from app.services import ingestion
-    count = await ingestion.approve_and_ingest(material_id, user.id)
-    return {"chunks_indexed": count}
+    await asyncio.to_thread(ingestion.start_ingest, material_id)
+    background.add_task(ingestion.run_ingest, material_id, user.id)
+    return {"material_id": material_id, "ingest_status": "processing"}

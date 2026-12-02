@@ -61,3 +61,16 @@ values ('<your-supabase-auth-user-uuid>', 'admin');
 
 The PostgreSQL database should be reachable only by the backend. FastAPI checks
 roles and record access before querying application tables.
+
+## Tests
+
+```bash
+python -m pytest -q
+```
+
+Tests in `tests/integration/` run against a real PostgreSQL server. Set
+`TEST_DATABASE_URL` to a URL whose user may create databases (for example
+`postgresql+psycopg://postgres:postgres@localhost:5432/postgres`); each test
+module creates its own throwaway database, migrates it, and drops it afterwards.
+Without `TEST_DATABASE_URL` those tests are skipped. CI runs the full suite
+against PostgreSQL 16.

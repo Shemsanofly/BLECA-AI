@@ -1,6 +1,6 @@
 import asyncio
 
-from fastapi import APIRouter, Depends
+from fastapi import APIRouter, BackgroundTasks, Depends
 
 from app.agents import orchestrator
 from app.core.security import CurrentUser, require_roles
@@ -33,9 +33,11 @@ async def ask_tutor(body: TutorInput, user: CurrentUser = Depends(require_roles(
     return res.output
 
 
-@router.post("/materials/{material_id}/approve-and-ingest")
-async def approve_material(material_id: str,
+@router.post("/materials/{material_id}/approve-and-ingest", status_code=202)
+async def approve_material(material_id: str, background: BackgroundTasks,
                            user: CurrentUser = Depends(require_roles("admin", "instructor"))):
+    """Start indexing in the background; poll the course to see ingest_status."""
     await asyncio.to_thread(course_management.ensure_material_access, user.id, user.roles, material_id)
-    n = await ingestion.approve_and_ingest(material_id, user.id)
-    return {"chunks_indexed": n}
+    await asyncio.to_thread(ingestion.start_ingest, material_id)
+    background.add_task(ingestion.run_ingest, material_id, user.id)
+    return {"material_id": material_id, "ingest_status": "processing"}

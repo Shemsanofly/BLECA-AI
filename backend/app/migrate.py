@@ -39,6 +39,7 @@ _ALREADY_APPLIED_CHECKS.update({
     "007_admin_tools": _COLUMN_CHECK.format(table="profiles", column="email"),
     "008_reviews_mentoring_certificates": _COLUMN_CHECK.format(table="assessment_attempts", column="grades"),
     "009_notifications": "select to_regclass('public.notifications') is not null",
+    "010_ingestion_jobs": _COLUMN_CHECK.format(table="learning_materials", column="ingest_status"),
 })
 # Convention for new migrations: write them so they are safe to run twice ("if not exists",
 # "create or replace"), and add a check above. Then a migration someone applied by hand

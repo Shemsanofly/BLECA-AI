@@ -132,3 +132,22 @@ def test_multi_row_insert_rejects_rows_with_different_columns():
         database.table("notes").insert([{"id": "a"}, {"id": "b", "body": "dropped"}])
     database.table("notes").insert([{"id": "a", "body": None}, {"id": "b", "body": "kept"}]).execute()
     assert database.fetch_all("select body from notes order by id") == [{"body": None}, {"body": "kept"}]
+
+
+def test_table_queries_share_a_transaction_and_roll_back_together():
+    engine = create_engine("sqlite+pysqlite:///:memory:")
+    metadata = MetaData()
+    Table("chunks", metadata, Column("id", Integer, primary_key=True), Column("body", String))
+    metadata.create_all(engine)
+    database = db.Database(engine)
+    database.table("chunks").insert({"id": 1, "body": "original"}).execute()
+
+    with pytest.raises(RuntimeError):
+        with database.transaction() as connection:
+            database.table("chunks").delete().eq("id", 1).execute(connection)
+            database.table("chunks").insert({"id": 2, "body": "new"}).execute(connection)
+            seen = database.table("chunks").select("id").execute(connection).data
+            assert seen == [{"id": 2}]  # reads inside the transaction see its writes
+            raise RuntimeError("fail before commit")
+
+    assert database.table("chunks").select("id,body").execute().data == [{"id": 1, "body": "original"}]

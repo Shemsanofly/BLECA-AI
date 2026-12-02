@@ -16,7 +16,7 @@ from app.services.course_management_rules import (
 _COURSE_SELECT = (
     "id,title,description,level,language,status,created_by,created_at,"
     "modules(id,title,position,lessons(id,title,content,position)),"
-    "learning_materials(id,title,mime_type,is_approved,uploaded_by,created_at)"
+    "learning_materials(id,title,mime_type,is_approved,ingest_status,ingest_error,uploaded_by,created_at)"
 )
 _log = logging.getLogger(__name__)
 

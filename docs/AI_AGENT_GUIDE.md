@@ -11,6 +11,8 @@ Rules:
 - One central AI service; each agent is a module with one job.
 - Agents propose. Services commit. Agents never write sensitive tables.
 - Every run is logged in `ai_agent_runs` (input, output, tokens, latency, errors).
+  A run is recorded as `running` before the model is called, so the hourly
+  per-user limit also counts requests still in progress.
 - Model output is always parsed through a Pydantic schema, then business-validated
   (real course IDs, known skills, prerequisite order).
 - Learner text and course materials are wrapped in tags and treated as data, which
@@ -30,7 +32,7 @@ Rules:
 | Orchestration (optional) | LangChain | Not needed yet; the controlled workflow here is simpler to debug |
 
 ## 3. Execution order (do these in order)
-1. Run `sql/001_schema.sql`, `sql/002_ai_support.sql`, `sql/003_demo_seed.sql` (for demo data), then `sql/004_pilot_security.sql` and `sql/005_course_assessments.sql` in Supabase.
+1. From `backend/`, run `python -m app.migrate --include-demo-seed` to apply every SQL file in `sql/` (the demo seed is optional; see DEPLOY.md).
 2. Create a Storage bucket named `course-materials` (private).
 3. Get a Gemini key, fill `.env`, run `uvicorn app.main:app --reload`.
 4. Seed data: ~10-15 skills, 5-8 published courses with `course_skills` and
@@ -40,7 +42,10 @@ Rules:
    a. `POST /api/v1/ai/profile-analysis`
    b. `POST /api/v1/ai/roadmap`, then check the `roadmaps` and `roadmap_items` rows
    c. Upload a PDF to the bucket, add a `learning_materials` row, then call
-      `POST /api/v1/ai/materials/{id}/approve-and-ingest` as admin/instructor
+      `POST /api/v1/ai/materials/{id}/approve-and-ingest` as admin/instructor.
+      It returns 202 at once and indexes in the background; the material's
+      `ingest_status` moves from `processing` to `ready` (or `failed` with
+      `ingest_error`, which can be retried).
    d. `POST /api/v1/ai/tutor` with and without a covered question
 7. Review `ai_agent_runs` for latency, tokens and errors.
 
