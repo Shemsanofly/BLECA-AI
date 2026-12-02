@@ -5,63 +5,135 @@ import { api } from "@/lib/api";
 import { useMe } from "@/lib/me";
 import { useT } from "@/lib/i18n";
 import type { ProfileState } from "@/lib/types";
-import { Badge, Card } from "@/components/ui";
+import { CheckIcon, ChevronRightIcon, LockIcon, ShieldIcon, TrophyIcon } from "@/components/icons";
+import { Badge, ButtonLink, Card, ErrorText, PageHeader, PageSkeleton, ProgressBar } from "@/components/ui";
 
 export default function Dashboard() {
   const me = useMe();
   const { t } = useT();
   const [s, setS] = useState<ProfileState | null>(null);
+  const [err, setErr] = useState("");
   const isLearner = me.roles.includes("learner");
+  const firstName = me.full_name?.split(" ")[0] || "";
 
-  useEffect(() => { if (isLearner) api<ProfileState>("/learner/profile").then(setS).catch(() => {}); }, [isLearner]);
+  useEffect(() => {
+    if (isLearner) api<ProfileState>("/learner/profile").then(setS).catch((e) => setErr(e.message || t("somethingWrong")));
+  }, [isLearner, t]);
 
   if (!isLearner) return (
-    <Card><h1 className="text-lg font-semibold">{t("welcome")}, {me.full_name}</h1>
-      <p className="mt-1 text-sm text-slate-600">{t("staffRoles").replace("{roles}", me.roles.join(", "))}</p></Card>
+    <>
+      <PageHeader title={`${t("welcome")}, ${firstName}`} subtitle={t("staffRoles").replace("{roles}", me.roles.join(", "))} />
+      <Card className="flex flex-wrap items-center justify-between gap-3">
+        <div className="flex items-center gap-3">
+          <span className="flex h-10 w-10 items-center justify-center rounded-xl bg-brand-50 text-brand-700"><ShieldIcon /></span>
+          <div><p className="font-semibold">{t("courseManagement")}</p><p className="text-sm text-slate-600">{t("courseManagementIntro")}</p></div>
+        </div>
+        <ButtonLink href="/admin/courses">{t("courseManagement")}</ButtonLink>
+      </Card>
+    </>
   );
-  if (!s) return <p className="text-sm text-slate-500">{t("loading")}</p>;
+  if (err) return <ErrorText msg={err} />;
+  if (!s) return <PageSkeleton rows={4} />;
 
   const steps = [
     { label: t("stepProfile"), href: "/onboarding", done: !!s.profile, enabled: true },
     { label: t("stepAssessment"), href: "/assessment", done: s.assessment_done, enabled: !!s.profile },
     { label: t("stepRoadmap"), href: "/roadmap", done: s.has_roadmap, enabled: s.assessment_done },
-    { label: t("stepCourses"), href: "/courses", done: false, enabled: s.has_roadmap },
+    { label: t("stepCourses"), href: "/courses", done: s.courses.length > 0, enabled: s.has_roadmap },
     { label: t("stepTutor"), href: "/tutor", done: false, enabled: s.has_roadmap },
   ];
+  const setupSteps = steps.slice(0, 4);
+  const doneCount = setupSteps.filter((st) => st.done).length;
+  const next = steps.find((st) => st.enabled && !st.done);
+  const resume = s.courses.find((c) => c.status !== "completed");
+
   return (
     <>
-      <h1 className="text-xl font-bold">{t("welcome")}, {me.full_name?.split(" ")[0]} 👋</h1>
-      <h2 className="text-sm font-medium text-slate-600">{t("journey")}</h2>
-      {s.courses.length > 0 && <section className="space-y-3">
-        <h2 className="font-semibold">{t("myCourses")}</h2>
-        {s.courses.map((course) => {
-          const pct = course.lesson_count ? Math.round(course.completed_lessons / course.lesson_count * 100) : 0;
-          return <Card key={course.id} className="space-y-2">
-            <div className="flex items-center justify-between gap-3">
-              <Link href={`/courses/${course.id}`} className="text-sm font-semibold text-brand-700 underline">{course.title}</Link>
-              <Badge tone={course.status === "completed" ? "green" : "amber"}>{course.status === "completed" ? t("courseCompleted") : t("courseInProgress")}</Badge>
-            </div>
-            <p className="text-xs text-slate-600">{t("courseProgress").replace("{done}", String(course.completed_lessons)).replace("{total}", String(course.lesson_count))}</p>
-            <div className="h-2 rounded-full bg-slate-100" role="progressbar" aria-valuemin={0} aria-valuemax={100} aria-valuenow={pct} aria-label={t("progress")}>
-              <div className="h-2 rounded-full bg-brand-500" style={{ width: `${pct}%` }} />
-            </div>
-          </Card>;
-        })}
-      </section>}
-      <div className="space-y-3">
-        {steps.map((st, i) => (
-          <Card key={i} className={`flex items-center justify-between ${st.enabled ? "" : "opacity-50"}`}>
-            <div className="flex items-center gap-3">
-              <span className={`flex h-8 w-8 items-center justify-center rounded-full text-sm font-semibold ${st.done ? "bg-brand-600 text-white" : "bg-slate-100"}`}>
-                {st.done ? "✓" : i + 1}
-              </span>
-              <span className="text-sm font-medium">{st.label}</span>
-            </div>
-            {st.enabled ? (
-              <Link href={st.href}>{st.done ? <Badge tone="green">{t("done")}</Badge> : <Badge tone="amber">{t("start")}</Badge>}</Link>
-            ) : null}
+      <PageHeader title={<>{t("welcome")}{firstName ? `, ${firstName}` : ""} 👋</>} subtitle={t("journey")} />
+
+      {/* Primary call to action: the single most useful thing to do next. */}
+      {doneCount < setupSteps.length && next ? (
+        <div className="rounded-2xl bg-gradient-to-br from-brand-600 to-brand-800 p-5 text-white shadow-md sm:p-6">
+          <p className="text-xs font-semibold uppercase tracking-wide text-brand-100">{t("nextStep")}</p>
+          <p className="mt-1 text-xl font-bold">{next.label}</p>
+          <div className="mt-3 flex items-center gap-3">
+            <ProgressBar value={doneCount} max={setupSteps.length} label={t("progress")} className="flex-1 bg-white/20 [&>div]:from-white [&>div]:to-white" />
+            <span className="shrink-0 text-xs text-brand-100">{t("stepsDone").replace("{done}", String(doneCount)).replace("{total}", String(setupSteps.length))}</span>
+          </div>
+          <Link href={next.href} className="mt-4 inline-flex min-h-[44px] items-center gap-1 rounded-xl bg-white px-4 py-2.5 text-sm font-semibold text-brand-800 shadow-sm hover:bg-brand-50">
+            {t("start")}<ChevronRightIcon size={18} />
+          </Link>
+        </div>
+      ) : resume ? (
+        <div className="rounded-2xl bg-gradient-to-br from-brand-600 to-brand-800 p-5 text-white shadow-md sm:p-6">
+          <p className="text-xs font-semibold uppercase tracking-wide text-brand-100">{t("courseInProgress")}</p>
+          <p className="mt-1 text-xl font-bold">{resume.title}</p>
+          <p className="mt-1 text-sm text-brand-100">{t("courseProgress").replace("{done}", String(resume.completed_lessons)).replace("{total}", String(resume.lesson_count))}</p>
+          <Link href={`/courses/${resume.id}`} className="mt-4 inline-flex min-h-[44px] items-center gap-1 rounded-xl bg-white px-4 py-2.5 text-sm font-semibold text-brand-800 shadow-sm hover:bg-brand-50">
+            {t("continue")}<ChevronRightIcon size={18} />
+          </Link>
+        </div>
+      ) : (
+        <div className="flex items-center gap-3 rounded-2xl border border-brand-200 bg-brand-50 p-4">
+          <TrophyIcon className="shrink-0 text-brand-700" />
+          <p className="text-sm text-brand-900">{t("allSet")}</p>
+        </div>
+      )}
+
+      <div className="grid gap-5 lg:grid-cols-5">
+        <section className="space-y-3 lg:col-span-3">
+          <div className="flex items-center justify-between">
+            <h2 className="font-semibold">{t("myCourses")}</h2>
+            <Link href="/courses" className="text-sm font-medium text-brand-700 hover:underline">{t("browseCourses")}</Link>
+          </div>
+          {s.courses.length === 0 ? (
+            <Card><p className="text-sm text-slate-600">{t("noEnrolledCourses")}</p></Card>
+          ) : s.courses.map((course) => (
+            <Link key={course.id} href={`/courses/${course.id}`} className="block rounded-2xl border border-slate-200 bg-white p-4 shadow-sm transition hover:border-brand-300 hover:shadow">
+              <div className="flex items-center justify-between gap-3">
+                <p className="font-semibold text-slate-900">{course.title}</p>
+                <Badge tone={course.status === "completed" ? "green" : "amber"}>
+                  {course.status === "completed" && <CheckIcon size={14} />}
+                  {course.status === "completed" ? t("courseCompleted") : t("courseInProgress")}
+                </Badge>
+              </div>
+              <div className="mt-3 flex items-center gap-3">
+                <ProgressBar value={course.completed_lessons} max={course.lesson_count} label={t("progress")} className="flex-1" />
+                <span className="shrink-0 text-xs text-slate-600">{t("courseProgress").replace("{done}", String(course.completed_lessons)).replace("{total}", String(course.lesson_count))}</span>
+              </div>
+            </Link>
+          ))}
+        </section>
+
+        <section className="space-y-3 lg:col-span-2">
+          <h2 className="font-semibold">{t("journey")}</h2>
+          <Card className="p-2 sm:p-2">
+            <ol>
+              {steps.map((st, i) => {
+                const isNext = st === next;
+                const inner = (
+                  <>
+                    <span className={`flex h-8 w-8 shrink-0 items-center justify-center rounded-full text-sm font-semibold ${st.done ? "bg-brand-600 text-white" : isNext ? "bg-brand-100 text-brand-800 ring-2 ring-brand-500" : "bg-slate-100 text-slate-500"}`}>
+                      {st.done ? <CheckIcon size={16} /> : !st.enabled ? <LockIcon size={14} /> : i + 1}
+                    </span>
+                    <span className="min-w-0 flex-1">
+                      <span className={`block text-sm font-medium ${st.enabled ? "text-slate-900" : "text-slate-500"}`}>{st.label}</span>
+                      {!st.enabled && <span className="block text-xs text-slate-500">{t("lockedStep")}</span>}
+                    </span>
+                    {st.enabled && (st.done ? <Badge tone="green">{t("done")}</Badge> : <ChevronRightIcon size={18} className="text-slate-400" />)}
+                  </>
+                );
+                return (
+                  <li key={st.href}>
+                    {st.enabled
+                      ? <Link href={st.href} className={`flex items-center gap-3 rounded-xl p-3 hover:bg-slate-50 ${isNext ? "bg-brand-50/60" : ""}`}>{inner}</Link>
+                      : <div className="flex items-center gap-3 p-3" aria-disabled="true">{inner}</div>}
+                  </li>
+                );
+              })}
+            </ol>
           </Card>
-        ))}
+        </section>
       </div>
     </>
   );

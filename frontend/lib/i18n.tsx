@@ -52,6 +52,26 @@ const en = {
   singleChoice: "Single correct answer", multipleChoice: "Select all correct answers", questionPrompt: "Question",
   correctAnswer: "Mark correct answer", answerOption: "Option {number}", questionPoints: "Points",
   removeQuestion: "Remove question", addQuestion: "Add question", saveAssessment: "Save assessment", assessmentSaved: "Assessment saved",
+  retry: "Try again", serverUnreachable: "Could not reach the server.", serverWaking: "The server may be waking up. Try again in a few seconds.",
+  somethingWrong: "Something went wrong.", nextStep: "Your next step", lockedStep: "Finish the previous step to unlock this one",
+  stepsDone: "{done} of {total} steps done", allSet: "You're all set! Keep learning with your courses and the AI Tutor.",
+  browseCourses: "Browse courses", noCoursesAvailable: "No courses are published yet. Check back soon.", openCourse: "Open course",
+  searchCourses: "Search courses", noMatches: "No courses match your search.", coursesSubtitle: "Enrol in a course to start learning.",
+  tutorEmptyTitle: "Ask anything about your courses", tutorEmptyBody: "When your course materials cover the question, answers come from them.",
+  tutorSuggest1: "Explain the key ideas of this course simply", tutorSuggest2: "Give me a practice question", tutorSuggest3: "What should I study next?",
+  thinking: "Thinking…", newChat: "New chat", sendHint: "Enter to send · Shift+Enter for a new line", tutorScope: "Answer from",
+  hoursPerWeek: "Hours per week you can study", questionsAnswered: "{done} of {total} answered",
+  unansweredConfirm: "You have {count} unanswered question(s). Submit anyway?", retakeAssessment: "Retake assessment", backToCourse: "Back to course",
+  tagline: "Learn. Build. Get mentored. Get certified.",
+  heroBody: "A personalised learning path, practical courses and an AI tutor that answers from your course materials, in English or Kiswahili.",
+  getStarted: "Get started", haveAccount: "Already have an account?", loginTitle: "Welcome back", signupTitle: "Create your account",
+  passwordHint: "At least 8 characters", showPassword: "Show password", hidePassword: "Hide password",
+  featRoadmapTitle: "Personal roadmap", featRoadmap: "A plan built from your goals and a short skills assessment.",
+  featCoursesTitle: "Practical courses", featCourses: "Short lessons and quizzes that track your progress.",
+  featTutor: "Ask questions any time and get answers from your course materials.",
+  upNext: "Up next", profileSubtitle: "Tell us about yourself so we can personalise your learning.",
+  publishConfirm: "Publish this course? Learners will be able to enrol and its structure becomes read-only.",
+  menu: "Main navigation", switchLanguage: "Switch language", review: "Review", lessonsTotal: "{count} lessons", bestScoreLabel: "Best score", passMarkLabel: "Pass mark",
 } as const;
 
 type Dictionary = Record<keyof typeof en, string>;
@@ -106,10 +126,32 @@ const sw: Dictionary = {
   singleChoice: "Jibu moja sahihi", multipleChoice: "Chagua majibu yote sahihi", questionPrompt: "Swali",
   correctAnswer: "Weka alama kwenye jibu sahihi", answerOption: "Chaguo {number}", questionPoints: "Alama",
   removeQuestion: "Ondoa swali", addQuestion: "Ongeza swali", saveAssessment: "Hifadhi tathmini", assessmentSaved: "Tathmini imehifadhiwa",
+  retry: "Jaribu tena", serverUnreachable: "Imeshindikana kufikia seva.", serverWaking: "Huenda seva inaanza kufanya kazi. Jaribu tena baada ya sekunde chache.",
+  somethingWrong: "Hitilafu imetokea.", nextStep: "Hatua yako inayofuata", lockedStep: "Maliza hatua iliyotangulia ili kufungua hii",
+  stepsDone: "Hatua {done} kati ya {total} zimekamilika", allSet: "Uko tayari! Endelea kujifunza kupitia kozi zako na Mkufunzi wa AI.",
+  browseCourses: "Tazama kozi", noCoursesAvailable: "Bado hakuna kozi zilizochapishwa. Rudi baadaye.", openCourse: "Fungua kozi",
+  searchCourses: "Tafuta kozi", noMatches: "Hakuna kozi inayolingana na utafutaji wako.", coursesSubtitle: "Jiunge na kozi ili uanze kujifunza.",
+  tutorEmptyTitle: "Uliza chochote kuhusu kozi zako", tutorEmptyBody: "Nyenzo za kozi yako zikijibu swali, majibu yatatoka humo.",
+  tutorSuggest1: "Nieleze mawazo makuu ya kozi hii kwa urahisi", tutorSuggest2: "Nipe swali la mazoezi", tutorSuggest3: "Nisome nini baadaye?",
+  thinking: "Inafikiri…", newChat: "Mazungumzo mapya", sendHint: "Enter kutuma · Shift+Enter kwa mstari mpya", tutorScope: "Jibu kutoka",
+  hoursPerWeek: "Saa kwa wiki unazoweza kusoma", questionsAnswered: "Umejibu {done} kati ya {total}",
+  unansweredConfirm: "Kuna maswali {count} ambayo hujajibu. Wasilisha hata hivyo?", retakeAssessment: "Rudia tathmini", backToCourse: "Rudi kwenye kozi",
+  tagline: "Jifunze. Jenga. Pata ushauri. Pata cheti.",
+  heroBody: "Njia ya kujifunza iliyobinafsishwa, kozi za vitendo na mkufunzi wa AI anayejibu kutoka kwenye nyenzo za kozi yako, kwa Kiingereza au Kiswahili.",
+  getStarted: "Anza sasa", haveAccount: "Tayari una akaunti?", loginTitle: "Karibu tena", signupTitle: "Fungua akaunti yako",
+  passwordHint: "Angalau herufi 8", showPassword: "Onyesha nenosiri", hidePassword: "Ficha nenosiri",
+  featRoadmapTitle: "Ramani binafsi", featRoadmap: "Mpango unaotokana na malengo yako na tathmini fupi ya ujuzi.",
+  featCoursesTitle: "Kozi za vitendo", featCourses: "Masomo mafupi na majaribio yanayofuatilia maendeleo yako.",
+  featTutor: "Uliza maswali wakati wowote na upate majibu kutoka kwenye nyenzo za kozi yako.",
+  upNext: "Linalofuata", profileSubtitle: "Tuambie kukuhusu ili tubinafsishe masomo yako.",
+  publishConfirm: "Chapisha kozi hii? Wanafunzi wataweza kujiunga na muundo wake hautaweza kuhaririwa.",
+  menu: "Urambazaji mkuu", switchLanguage: "Badilisha lugha", review: "Kagua", lessonsTotal: "Masomo {count}", bestScoreLabel: "Alama bora", passMarkLabel: "Alama ya kufaulu",
 };
 
 type Lang = "en" | "sw";
 export type TranslationKey = keyof typeof en;
+/** True when the visitor has explicitly picked a language on this device. */
+export const hasSavedLang = () => typeof window !== "undefined" && !!localStorage.getItem("lang");
 const Ctx = createContext<{ lang: Lang; setLang: (l: Lang) => void }>({ lang: "en", setLang: () => {} });
 
 export function I18nProvider({ children }: { children: React.ReactNode }) {
@@ -119,8 +161,7 @@ export function I18nProvider({ children }: { children: React.ReactNode }) {
     if (saved === "en" || saved === "sw") setLangState(saved);
   }, []);
   useEffect(() => { document.documentElement.lang = lang; }, [lang]);
-  const setLang = (l: Lang) => { setLangState(l); localStorage.setItem("lang", l); };
-  const dict = lang === "sw" ? sw : en;
+  const setLang = useCallback((l: Lang) => { setLangState(l); localStorage.setItem("lang", l); }, []);
   return <Ctx.Provider value={{ lang, setLang }}>{children}</Ctx.Provider>;
 }
 

@@ -1,12 +1,14 @@
 "use client";
 
 import { useCallback, useEffect, useState } from "react";
+import Link from "next/link";
 import { api, patch, post, put } from "@/lib/api";
 import { useMe } from "@/lib/me";
 import { useT } from "@/lib/i18n";
 import type { TranslationKey } from "@/lib/i18n";
 import type { ManagedCourse } from "@/lib/types";
-import { Button, Card, ErrorText, Input, Label, Select, Textarea } from "@/components/ui";
+import { Badge, Button, Card, Field, Input, PageHeader, Select, Textarea, Toast } from "@/components/ui";
+import { CheckIcon, PlusIcon } from "@/components/icons";
 
 type LessonDraft = { title: string; content: string };
 type QuizOption = { id: string; text: string };
@@ -71,7 +73,7 @@ export default function CourseManagementPage() {
       await fn();
       if (success) setMessage(t(success));
     } catch (e: any) {
-      setError(e.message || "Something went wrong.");
+      setError(e.message || t("somethingWrong"));
     } finally {
       setBusy(false);
     }
@@ -185,31 +187,35 @@ export default function CourseManagementPage() {
   }
 
   async function publishCourse() {
-    if (!course) return;
+    if (!course || !window.confirm(t("publishConfirm"))) return;
     await act(async () => {
       await post(`/admin/courses/${course.id}/publish`);
       await loadCourse(course.id); await loadCourses();
     }, "coursePublished");
   }
 
+  const clearMessage = useCallback(() => setMessage(""), []);
+  const clearError = useCallback(() => setError(""), []);
+
   if (!isStaff) return <Card><p className="text-sm">{t("managerNotAuthorized")}</p></Card>;
 
   const editable = course?.status === "draft";
   return (
     <div className="space-y-4">
-      <div>
-        <h1 className="text-lg font-semibold">{t("courseManagement")}</h1>
-        <p className="mt-1 text-sm text-slate-600">{t("courseManagementIntro")}</p>
-      </div>
-      <ErrorText msg={error} />
-      {message && <p className="rounded-lg bg-brand-50 p-3 text-sm text-brand-700">{message}</p>}
+      <Link href="/admin" className="text-sm font-medium text-slate-600 hover:text-brand-700">← {t("admin")}</Link>
+      <PageHeader title={t("courseManagement")} subtitle={t("courseManagementIntro")} />
+      {/* Floating notices stay visible on this long editing page. */}
+      <Toast msg={message} onDone={clearMessage} />
+      <Toast msg={error} onDone={clearError} tone="error" duration={8000} />
 
+      <div className="grid gap-5 lg:grid-cols-3">
+      <div className="space-y-4 lg:sticky lg:top-20 lg:self-start">
       <Card className="space-y-3">
-        <h2 className="font-semibold">{t("createCourse")}</h2>
+        <h2 className="flex items-center gap-2 font-semibold"><PlusIcon size={18} />{t("createCourse")}</h2>
         <form onSubmit={createCourse} className="space-y-3">
-          <div><Label>{t("courseTitle")}</Label><Input required maxLength={160} value={createTitle} onChange={(e) => setCreateTitle(e.target.value)} /></div>
-          <div><Label>{t("courseDescription")}</Label><Textarea rows={3} maxLength={4000} value={createDescription} onChange={(e) => setCreateDescription(e.target.value)} /></div>
-          <Button disabled={busy || !createTitle.trim()}>{busy ? t("loading") : t("createCourse")}</Button>
+          <Field label={t("courseTitle")}><Input required maxLength={160} value={createTitle} onChange={(e) => setCreateTitle(e.target.value)} /></Field>
+          <Field label={t("courseDescription")}><Textarea rows={3} maxLength={4000} value={createDescription} onChange={(e) => setCreateDescription(e.target.value)} /></Field>
+          <Button loading={busy} disabled={!createTitle.trim()}>{t("createCourse")}</Button>
         </form>
       </Card>
 
@@ -219,34 +225,39 @@ export default function CourseManagementPage() {
           ? <p className="text-sm text-slate-600">{t("noCoursesYet")}</p>
           : <div className="space-y-2">{courses.map((item) => (
             <button key={item.id} type="button" onClick={() => act(() => loadCourse(item.id))}
-              className={`w-full rounded-xl border p-3 text-left ${selectedId === item.id ? "border-brand-500 bg-brand-50" : "border-slate-200"}`}>
-              <span className="block text-sm font-semibold">{item.title}</span>
-              <span className="text-xs text-slate-500">{t(item.status)}</span>
+              aria-pressed={selectedId === item.id}
+              className={`w-full rounded-xl border p-3 text-left transition-colors ${selectedId === item.id ? "border-brand-500 bg-brand-50 ring-1 ring-brand-500" : "border-slate-200 hover:bg-slate-50"}`}>
+              <span className="flex items-center justify-between gap-2">
+                <span className="text-sm font-semibold">{item.title}</span>
+                <Badge tone={item.status === "published" ? "green" : item.status === "draft" ? "amber" : "slate"}>{t(item.status)}</Badge>
+              </span>
             </button>
           ))}</div>}
       </Card>
 
-      {!course && courses.length > 0 && <p className="text-sm text-slate-500">{t("selectCourse")}</p>}
+      </div>
+      <div className="space-y-4 lg:col-span-2">
+      {!course && courses.length > 0 && <div className="rounded-2xl border border-dashed border-slate-300 bg-white p-10 text-center text-sm text-slate-500">{t("selectCourse")}</div>}
       {course && (
         <>
           <Card className="space-y-3">
             <div className="flex items-center justify-between gap-3">
               <h2 className="font-semibold">{course.title}</h2>
-              <span className="rounded-full bg-slate-100 px-2.5 py-1 text-xs">{t(course.status)}</span>
+              <Badge tone={course.status === "published" ? "green" : course.status === "draft" ? "amber" : "slate"}>{t(course.status)}</Badge>
             </div>
             {!editable && <p className="text-xs text-slate-600">{t("publishedReadOnly")}</p>}
             <form onSubmit={saveCourse} className="space-y-3">
-              <div><Label>{t("courseTitle")}</Label><Input required disabled={!editable} maxLength={160} value={course.title} onChange={(e) => setCourse({ ...course, title: e.target.value })} /></div>
-              <div><Label>{t("courseDescription")}</Label><Textarea disabled={!editable} rows={3} maxLength={4000} value={course.description || ""} onChange={(e) => setCourse({ ...course, description: e.target.value })} /></div>
+              <Field label={t("courseTitle")}><Input required disabled={!editable} maxLength={160} value={course.title} onChange={(e) => setCourse({ ...course, title: e.target.value })} /></Field>
+              <Field label={t("courseDescription")}><Textarea disabled={!editable} rows={3} maxLength={4000} value={course.description || ""} onChange={(e) => setCourse({ ...course, description: e.target.value })} /></Field>
               <div className="grid grid-cols-2 gap-3">
-                <div><Label>{t("courseLevel")}</Label><Select disabled={!editable} value={course.level || "beginner"} onChange={(e) => setCourse({ ...course, level: e.target.value })}>
+                <Field label={t("courseLevel")}><Select disabled={!editable} value={course.level || "beginner"} onChange={(e) => setCourse({ ...course, level: e.target.value })}>
                   <option value="beginner">{t("beginner")}</option><option value="intermediate">{t("intermediate")}</option><option value="advanced">{t("advanced")}</option>
-                </Select></div>
-                <div><Label>{t("courseLanguage")}</Label><Select disabled={!editable} value={course.language} onChange={(e) => setCourse({ ...course, language: e.target.value as "en" | "sw" })}>
+                </Select></Field>
+                <Field label={t("courseLanguage")}><Select disabled={!editable} value={course.language} onChange={(e) => setCourse({ ...course, language: e.target.value as "en" | "sw" })}>
                   <option value="en">{t("english")}</option><option value="sw">{t("kiswahili")}</option>
-                </Select></div>
+                </Select></Field>
               </div>
-              {editable && <Button disabled={busy}>{busy ? t("saving") : t("saveCourse")}</Button>}
+              {editable && <Button loading={busy}>{t("saveCourse")}</Button>}
             </form>
             {isAdmin && course.status === "draft" && <div className="space-y-2 border-t pt-3">
               <p className="text-xs text-slate-600">{t("onlyDraftPublish")}</p>
@@ -261,7 +272,7 @@ export default function CourseManagementPage() {
                 <div className="flex gap-2">
                   <Input aria-label={t("moduleName")} disabled={!editable} value={module.title}
                     onChange={(e) => setCourse({ ...course, modules: course.modules.map((item) => item.id === module.id ? { ...item, title: e.target.value } : item) })} />
-                  {editable && <Button type="button" variant="outline" disabled={busy} onClick={() => saveModule(module.id, module.title)}>{t("saveModule")}</Button>}
+                  {editable && <Button type="button" variant="outline" className="shrink-0" disabled={busy} onClick={() => saveModule(module.id, module.title)}>{t("saveModule")}</Button>}
                 </div>
                 {module.lessons.map((lesson) => (
                   <div key={lesson.id} className="space-y-2 rounded-lg bg-slate-50 p-3">
@@ -273,15 +284,15 @@ export default function CourseManagementPage() {
                   </div>
                 ))}
                 {editable && <form onSubmit={(e) => addLesson(e, module.id)} className="space-y-2 border-t pt-3">
-                  <div><Label>{t("lessonName")}</Label><Input required maxLength={200} value={lessonDrafts[module.id]?.title || ""} onChange={(e) => setLessonDrafts((all) => ({ ...all, [module.id]: { title: e.target.value, content: all[module.id]?.content || "" } }))} /></div>
-                  <div><Label>{t("lessonContent")}</Label><Textarea rows={4} maxLength={30000} value={lessonDrafts[module.id]?.content || ""} onChange={(e) => setLessonDrafts((all) => ({ ...all, [module.id]: { title: all[module.id]?.title || "", content: e.target.value } }))} /></div>
+                  <Field label={t("lessonName")}><Input required maxLength={200} value={lessonDrafts[module.id]?.title || ""} onChange={(e) => setLessonDrafts((all) => ({ ...all, [module.id]: { title: e.target.value, content: all[module.id]?.content || "" } }))} /></Field>
+                  <Field label={t("lessonContent")}><Textarea rows={4} maxLength={30000} value={lessonDrafts[module.id]?.content || ""} onChange={(e) => setLessonDrafts((all) => ({ ...all, [module.id]: { title: all[module.id]?.title || "", content: e.target.value } }))} /></Field>
                   <Button disabled={busy}>{t("addLesson")}</Button>
                 </form>}
               </section>
             ))}
             {editable && <form onSubmit={addModule} className="flex gap-2 border-t pt-3">
               <Input aria-label={t("moduleName")} required maxLength={160} value={moduleTitle} onChange={(e) => setModuleTitle(e.target.value)} />
-              <Button disabled={busy}>{t("addModule")}</Button>
+              <Button className="shrink-0" disabled={busy}>{t("addModule")}</Button>
             </form>}
           </Card>
 
@@ -289,8 +300,8 @@ export default function CourseManagementPage() {
             <h2 className="font-semibold">{t("courseAssessment")}</h2>
             <p className="text-xs text-slate-600">{t("assessmentAuthoringHelp")}</p>
             <form onSubmit={saveQuiz} className="space-y-4">
-              <div><Label>{t("assessmentTitle")}</Label><Input required disabled={!editable} maxLength={200} value={quizDraft.title} onChange={(e) => setQuizDraft({ ...quizDraft, title: e.target.value })} /></div>
-              <div><Label>{t("passMarkPercent")}</Label><Input type="number" min={0} max={100} step={1} required disabled={!editable} value={quizDraft.pass_mark} onChange={(e) => setQuizDraft({ ...quizDraft, pass_mark: Number(e.target.value) })} /></div>
+              <Field label={t("assessmentTitle")}><Input required disabled={!editable} maxLength={200} value={quizDraft.title} onChange={(e) => setQuizDraft({ ...quizDraft, title: e.target.value })} /></Field>
+              <Field label={t("passMarkPercent")}><Input type="number" min={0} max={100} step={1} required disabled={!editable} value={quizDraft.pass_mark} onChange={(e) => setQuizDraft({ ...quizDraft, pass_mark: Number(e.target.value) })} /></Field>
               {quizDraft.questions.map((question, questionIndex) => (
                 <section key={questionIndex} className="space-y-3 rounded-xl border p-3">
                   <div className="flex items-center justify-between gap-2">
@@ -302,7 +313,7 @@ export default function CourseManagementPage() {
                       <option value="mcq">{t("singleChoice")}</option><option value="multi">{t("multipleChoice")}</option>
                     </Select>
                   </div>
-                  <div><Label>{t("questionPrompt")}</Label><Textarea required disabled={!editable} rows={2} maxLength={2000} value={question.prompt} onChange={(e) => updateQuizQuestion(questionIndex, { prompt: e.target.value })} /></div>
+                  <Field label={t("questionPrompt")}><Textarea required disabled={!editable} rows={2} maxLength={2000} value={question.prompt} onChange={(e) => updateQuizQuestion(questionIndex, { prompt: e.target.value })} /></Field>
                   <div className="space-y-2">
                     {question.options.map((option, optionIndex) => {
                       const selected = Array.isArray(question.correct_answer)
@@ -324,13 +335,13 @@ export default function CourseManagementPage() {
                       </div>;
                     })}
                   </div>
-                  <div><Label>{t("questionPoints")}</Label><Input type="number" min={0.1} max={100} step={0.1} required disabled={!editable} value={question.points} onChange={(e) => updateQuizQuestion(questionIndex, { points: Number(e.target.value) })} /></div>
+                  <Field label={t("questionPoints")}><Input type="number" min={0.1} max={100} step={0.1} required disabled={!editable} value={question.points} onChange={(e) => updateQuizQuestion(questionIndex, { points: Number(e.target.value) })} /></Field>
                   {editable && quizDraft.questions.length > 1 && <Button type="button" variant="ghost" disabled={busy} onClick={() => setQuizDraft({ ...quizDraft, questions: quizDraft.questions.filter((_, i) => i !== questionIndex) })}>{t("removeQuestion")}</Button>}
                 </section>
               ))}
               {editable && <div className="flex gap-2">
                 <Button type="button" variant="outline" disabled={busy || quizDraft.questions.length >= 100} onClick={addQuizQuestion}>{t("addQuestion")}</Button>
-                <Button disabled={busy || !quizDraft.title.trim()}>{busy ? t("saving") : t("saveAssessment")}</Button>
+                <Button loading={busy} disabled={!quizDraft.title.trim()}>{t("saveAssessment")}</Button>
               </div>}
             </form>
           </Card>
@@ -338,14 +349,15 @@ export default function CourseManagementPage() {
           <Card className="space-y-3">
             <h2 className="font-semibold">{t("materials")}</h2>
             <form onSubmit={uploadMaterial} className="space-y-3">
-              <div><Label>{t("materialName")}</Label><Input required maxLength={200} value={materialName} onChange={(e) => setMaterialName(e.target.value)} /></div>
-              <div><Label>{t("choosePdf")}</Label><Input type="file" accept="application/pdf,.pdf" disabled={busy || course.status === "archived"} onChange={(e) => setMaterialFile(e.target.files?.[0] || null)} /></div>
-              <Button disabled={busy || !materialFile || course.status === "archived"}>{busy ? t("saving") : t("uploadMaterial")}</Button>
+              <Field label={t("materialName")}><Input required maxLength={200} value={materialName} onChange={(e) => setMaterialName(e.target.value)} /></Field>
+              <Field label={t("choosePdf")}><Input type="file" accept="application/pdf,.pdf" disabled={busy || course.status === "archived"} onChange={(e) => setMaterialFile(e.target.files?.[0] || null)} /></Field>
+              <Button loading={busy} disabled={!materialFile || course.status === "archived"}>{t("uploadMaterial")}</Button>
             </form>
             <div className="space-y-2">
               {course.learning_materials.map((material) => (
                 <div key={material.id} className="flex items-center justify-between gap-3 rounded-lg border p-3">
-                  <div><p className="text-sm font-medium">{material.title}</p><p className="text-xs text-slate-500">{material.is_approved ? t("approved") : t("waitingApproval")}</p></div>
+                  <div><p className="text-sm font-medium">{material.title}</p>
+                    <Badge tone={material.is_approved ? "green" : "amber"} className="mt-1">{material.is_approved && <CheckIcon size={12} />}{material.is_approved ? t("approved") : t("waitingApproval")}</Badge></div>
                   {!material.is_approved && <Button type="button" variant="outline" disabled={busy} onClick={() => approveMaterial(material.id)}>{t("approveAndIndex")}</Button>}
                 </div>
               ))}
@@ -353,6 +365,8 @@ export default function CourseManagementPage() {
           </Card>
         </>
       )}
+      </div>
+      </div>
     </div>
   );
 }
