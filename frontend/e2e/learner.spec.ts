@@ -1,0 +1,55 @@
+import { expect, logIn, test } from "./helpers";
+
+test.beforeEach(async ({ page }) => {
+  await logIn(page, "learner");
+  await expect(page).toHaveURL(/\/dashboard$/);
+});
+
+test("resume a course from the dashboard and complete the next lesson", async ({ page }) => {
+  await page.getByRole("link", { name: /Continue/ }).click();
+  await expect(page).toHaveURL(/\/courses\/c1$/);
+  const lesson = page.locator("article", { hasText: "Up next" });
+  await expect(lesson.getByRole("heading", { name: "Variables" })).toBeVisible();
+  await expect(lesson.locator("pre code")).toContainText("age = 21"); // Markdown rendered
+  await lesson.getByRole("button", { name: "Mark complete" }).click();
+  await expect(page.getByText("2 of 3 lessons").first()).toBeVisible();
+});
+
+test("enrol in a course from the catalogue", async ({ page }) => {
+  await page.goto("/courses");
+  const card = page.locator("article", { hasText: "Web Development Basics" });
+  await card.getByRole("button", { name: "Enrol" }).click();
+  await card.getByRole("link", { name: "Open course" }).click();
+  await expect(page.getByRole("heading", { name: "Web Development Basics" })).toBeVisible();
+});
+
+test("take the course quiz", async ({ page }) => {
+  await page.goto("/courses/c1/assessment");
+  await page.getByRole("button", { name: "Start" }).click();
+  await page.getByText("age = 21").click();
+  await expect(page.getByText("1 of 1 answered")).toBeVisible();
+  await page.getByRole("button", { name: "Submit" }).click();
+  await expect(page.getByRole("heading", { name: "Assessment passed" })).toBeVisible();
+  await expect(page.getByText("100%")).toBeVisible();
+});
+
+test("tutor answers cite sources, and history survives a reload", async ({ page }) => {
+  await page.goto("/tutor");
+  await page.getByLabel("Ask a question…").fill("What is a variable?");
+  await page.getByLabel("Ask a question…").press("Enter");
+  await expect(page.getByText("From course materials")).toBeVisible();
+  await expect(page.getByText("Python handbook")).toBeVisible();
+  await expect(page.getByText("p. 4")).toBeVisible();
+  await expect(page).toHaveURL(/\/tutor\?c=cv1$/);
+
+  await page.reload();
+  await expect(page.getByText("What is a variable?").last()).toBeVisible();
+  await expect(page.getByText("Create a variable called")).toBeVisible();
+
+  // Open history (a drawer on phones), then delete the conversation.
+  const historyButton = page.getByRole("button", { name: "History" });
+  if (await historyButton.isVisible()) await historyButton.click();
+  await page.getByRole("button", { name: "Delete conversation: What is a variable?" }).click();
+  await expect(page.getByText("No past conversations yet.").filter({ visible: true })).toBeVisible();
+  await expect(page).toHaveURL(/\/tutor$/);
+});

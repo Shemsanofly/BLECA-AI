@@ -35,6 +35,10 @@ class LessonUpdateIn(BaseModel):
     content: str | None = Field(default=None, max_length=30000)
 
 
+class ReorderIn(BaseModel):
+    ids: list[str] = Field(min_length=1, max_length=500)
+
+
 class QuizOptionIn(BaseModel):
     id: str = Field(min_length=1, max_length=80)
     text: str = Field(min_length=1, max_length=500)

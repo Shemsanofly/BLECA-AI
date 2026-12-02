@@ -20,8 +20,11 @@ an AI tutor. See [DEPLOY.md](DEPLOY.md) to get running and
 ## Staff features
 
 - Instructors and admins can author draft courses, modules, lessons (with a
-  Markdown preview), course quizzes, and upload course PDFs.
-- Admins can publish courses and manage user roles.
+  Markdown preview), course quizzes, and upload course PDFs. Modules and lessons
+  can be reordered and deleted while a course is a draft, and the editor warns
+  before unsaved changes are lost.
+- Admins can publish, archive and restore courses, and find people by email or
+  name to add or remove their roles.
 
 ## Local setup
 

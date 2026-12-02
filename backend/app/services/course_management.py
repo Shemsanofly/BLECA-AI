@@ -4,6 +4,7 @@ import logging
 from uuid import uuid4
 
 from fastapi import HTTPException
+from sqlalchemy import text
 
 from app.core.config import get_settings
 from app.services.course_management_rules import (
@@ -290,3 +291,81 @@ def upload_material(user_id: str, roles: set[str] | frozenset[str], course_id: s
         _log.exception("Uploaded material %s but could not write its audit record", row["id"])
     row.pop("storage_path", None)
     return row
+
+
+def _require_draft_editor(db, course_id: str, user_id: str, roles) -> dict:
+    course = _require_editor(db, course_id, user_id, roles)
+    if course["status"] != "draft":
+        raise HTTPException(409, "Only draft courses can be edited.")
+    return course
+
+
+def _module_in_course(db, course_id: str, module_id: str) -> None:
+    if not (db.table("modules").select("id").eq("id", module_id)
+            .eq("course_id", course_id).limit(1).execute().data):
+        raise HTTPException(404, "Module not found in this course.")
+
+
+def delete_module(user_id: str, roles, course_id: str, module_id: str) -> None:
+    """Delete a draft module and its lessons. Draft courses have no learners, so no progress is lost."""
+    db = _get_db()
+    _require_draft_editor(db, course_id, user_id, roles)
+    _module_in_course(db, course_id, module_id)
+    db.table("modules").delete().eq("id", module_id).eq("course_id", course_id).execute()
+
+
+def delete_lesson(user_id: str, roles, course_id: str, module_id: str, lesson_id: str) -> None:
+    db = _get_db()
+    _require_draft_editor(db, course_id, user_id, roles)
+    _module_in_course(db, course_id, module_id)
+    deleted = db.table("lessons").delete().eq("id", lesson_id).eq("module_id", module_id).execute().data
+    if not deleted:
+        raise HTTPException(404, "Lesson not found in this module.")
+
+
+def _reorder(db, table: str, parent_column: str, parent_id: str, ordered_ids: list[str]) -> None:
+    current = [row["id"] for row in db.table(table).select("id").eq(parent_column, parent_id).execute().data]
+    if len(ordered_ids) != len(set(ordered_ids)) or set(ordered_ids) != set(current):
+        raise HTTPException(422, "Send every item in this list exactly once.")
+    # Positions are unique per parent, so move everything out of the way first, then
+    # write the final order, all in one transaction.
+    with db.transaction() as connection:
+        connection.execute(text(f"update {table} set position = -position - 1 where {parent_column} = :parent"),
+                           {"parent": parent_id})
+        for position, item_id in enumerate(ordered_ids, start=1):
+            connection.execute(text(f"update {table} set position = :position where id = :id and {parent_column} = :parent"),
+                               {"position": position, "id": item_id, "parent": parent_id})
+
+
+def reorder_modules(user_id: str, roles, course_id: str, ordered_ids: list[str]) -> None:
+    db = _get_db()
+    _require_draft_editor(db, course_id, user_id, roles)
+    _reorder(db, "modules", "course_id", course_id, ordered_ids)
+
+
+def reorder_lessons(user_id: str, roles, course_id: str, module_id: str, ordered_ids: list[str]) -> None:
+    db = _get_db()
+    _require_draft_editor(db, course_id, user_id, roles)
+    _module_in_course(db, course_id, module_id)
+    _reorder(db, "lessons", "module_id", module_id, ordered_ids)
+
+
+def set_course_archived(admin_id: str, course_id: str, archived: bool) -> dict:
+    """Archive a course (hidden from learners), or restore an archived course as a draft."""
+    db = _get_db()
+    course = _course_row(db, course_id)
+    if archived:
+        if course["status"] == "archived":
+            return {"id": course_id, "status": "archived"}
+        new_status, action = "archived", "archive_course"
+    else:
+        if course["status"] != "archived":
+            raise HTTPException(409, "Only archived courses can be restored.")
+        new_status, action = "draft", "restore_course"
+    db.table("courses").update({"status": new_status}).eq("id", course_id).execute()
+    try:
+        db.table("audit_log").insert({"actor_id": admin_id, "action": action, "entity": "courses",
+                                      "entity_id": course_id, "details": {"from": course["status"]}}).execute()
+    except Exception:
+        _log.exception("Changed course %s to %s but could not write its audit record", course_id, new_status)
+    return {"id": course_id, "status": new_status}

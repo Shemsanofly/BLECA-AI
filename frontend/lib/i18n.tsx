@@ -85,6 +85,19 @@ const en = {
   passwordUpdated: "Your password has been changed. Taking you to your dashboard…",
   resetLinkInvalid: "This reset link is invalid or has expired. Request a new one.", requestNewLink: "Request a new link",
   verifyingLink: "Checking your reset link…",
+  manageRoles: "Manage roles", findUserHint: "Search by email or name. People appear here once they have signed in.",
+  searchUsersPlaceholder: "Email or name", noUsersFound: "No users match that search.", addRole: "Add role",
+  removeRole: "Remove {role} role", roleRemoved: "Role removed", you: "You", noEmail: "No email on file",
+  removeRoleConfirm: "Remove the {role} role from {name}?",
+  unsavedChanges: "Unsaved changes", unsavedLeave: "You have unsaved changes. Leave without saving?",
+  moveUp: "Move up", moveDown: "Move down", deleteModule: "Delete module", deleteLesson: "Delete lesson",
+  deleteModuleConfirm: "Delete the module \"{title}\" and all its lessons? This can't be undone.",
+  deleteLessonConfirm: "Delete the lesson \"{title}\"? This can't be undone.",
+  moduleDeleted: "Module deleted", lessonDeleted: "Lesson deleted", orderSaved: "Order saved",
+  archiveCourse: "Archive course", restoreCourse: "Restore as draft", courseArchived: "Course archived", courseRestored: "Course restored as a draft",
+  archiveConfirm: "Archive this course? Learners will no longer see it, including those already enrolled.",
+  archivedHelp: "Archived courses are hidden from learners. Restore it as a draft to edit it again.",
+  lessonsCountShort: "{count} lessons", newLesson: "New lesson",
 } as const;
 
 type Dictionary = Record<keyof typeof en, string>;
@@ -172,6 +185,19 @@ const sw: Dictionary = {
   passwordUpdated: "Nenosiri lako limebadilishwa. Tunakupeleka kwenye dashibodi…",
   resetLinkInvalid: "Kiungo hiki si sahihi au muda wake umeisha. Omba kingine.", requestNewLink: "Omba kiungo kipya",
   verifyingLink: "Inakagua kiungo chako…",
+  manageRoles: "Simamia majukumu", findUserHint: "Tafuta kwa barua pepe au jina. Watu huonekana hapa baada ya kuingia.",
+  searchUsersPlaceholder: "Barua pepe au jina", noUsersFound: "Hakuna mtumiaji anayelingana na utafutaji huo.", addRole: "Ongeza jukumu",
+  removeRole: "Ondoa jukumu la {role}", roleRemoved: "Jukumu limeondolewa", you: "Wewe", noEmail: "Hakuna barua pepe",
+  removeRoleConfirm: "Ondoa jukumu la {role} kwa {name}?",
+  unsavedChanges: "Mabadiliko hayajahifadhiwa", unsavedLeave: "Una mabadiliko ambayo hayajahifadhiwa. Ondoka bila kuhifadhi?",
+  moveUp: "Sogeza juu", moveDown: "Sogeza chini", deleteModule: "Futa moduli", deleteLesson: "Futa somo",
+  deleteModuleConfirm: "Futa moduli \"{title}\" na masomo yake yote? Hatua hii haiwezi kutenduliwa.",
+  deleteLessonConfirm: "Futa somo \"{title}\"? Hatua hii haiwezi kutenduliwa.",
+  moduleDeleted: "Moduli imefutwa", lessonDeleted: "Somo limefutwa", orderSaved: "Mpangilio umehifadhiwa",
+  archiveCourse: "Hifadhi kozi kwenye kumbukumbu", restoreCourse: "Rejesha kama rasimu", courseArchived: "Kozi imehifadhiwa kwenye kumbukumbu", courseRestored: "Kozi imerejeshwa kama rasimu",
+  archiveConfirm: "Hifadhi kozi hii kwenye kumbukumbu? Wanafunzi hawataiona tena, wakiwemo waliokwisha jiunga.",
+  archivedHelp: "Kozi zilizohifadhiwa kwenye kumbukumbu hazionekani kwa wanafunzi. Irejeshe kama rasimu ili uihariri tena.",
+  lessonsCountShort: "Masomo {count}", newLesson: "Somo jipya",
 };
 
 type Lang = "en" | "sw";

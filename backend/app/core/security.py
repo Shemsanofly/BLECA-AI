@@ -56,7 +56,7 @@ def _load_roles(user_id: str, claims: dict | None = None) -> frozenset[str]:
         metadata = claims.get("user_metadata") or {}
         email = claims.get("email")
         full_name = metadata.get("full_name") or (email.split("@", 1)[0] if email else None) or "Learner"
-        db.table("profiles").upsert({"id": user_id, "full_name": full_name},
+        db.table("profiles").upsert({"id": user_id, "full_name": full_name, "email": email},
                                      on_conflict="id").execute()
         db.table("user_roles").upsert({"user_id": user_id, "role": "learner"},
                                        on_conflict="user_id,role").execute()
@@ -64,6 +64,11 @@ def _load_roles(user_id: str, claims: dict | None = None) -> frozenset[str]:
     roles = frozenset(r["role"] for r in rows)
     _roles_cache[user_id] = roles
     return roles
+
+
+def forget_roles(user_id: str) -> None:
+    """Drop cached roles so a role change applies on the user's next request (this process)."""
+    _roles_cache.pop(user_id, None)
 
 
 def get_current_user(
