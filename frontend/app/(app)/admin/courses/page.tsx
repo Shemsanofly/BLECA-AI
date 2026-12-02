@@ -7,8 +7,9 @@ import { useMe } from "@/lib/me";
 import { useT } from "@/lib/i18n";
 import type { TranslationKey } from "@/lib/i18n";
 import type { ManagedCourse } from "@/lib/types";
-import { Badge, Button, Card, Field, Input, PageHeader, Select, Textarea, Toast } from "@/components/ui";
+import { Badge, Button, Card, Field, Label, Input, PageHeader, Select, Textarea, Toast } from "@/components/ui";
 import { CheckIcon, PlusIcon } from "@/components/icons";
+import { MarkdownEditor } from "@/components/markdown-editor";
 
 type LessonDraft = { title: string; content: string };
 type QuizOption = { id: string; text: string };
@@ -278,14 +279,14 @@ export default function CourseManagementPage() {
                   <div key={lesson.id} className="space-y-2 rounded-lg bg-slate-50 p-3">
                     <Input aria-label={t("lessonName")} disabled={!editable} value={lesson.title}
                       onChange={(e) => setCourse({ ...course, modules: course.modules.map((item) => item.id === module.id ? { ...item, lessons: item.lessons.map((row) => row.id === lesson.id ? { ...row, title: e.target.value } : row) } : item) })} />
-                    <Textarea aria-label={t("lessonContent")} disabled={!editable} rows={5} maxLength={30000} value={lesson.content || ""}
-                      onChange={(e) => setCourse({ ...course, modules: course.modules.map((item) => item.id === module.id ? { ...item, lessons: item.lessons.map((row) => row.id === lesson.id ? { ...row, content: e.target.value } : row) } : item) })} />
+                    <MarkdownEditor aria-label={t("lessonContent")} disabled={!editable} rows={8} maxLength={30000} value={lesson.content || ""}
+                      onChange={(value) => setCourse({ ...course, modules: course.modules.map((item) => item.id === module.id ? { ...item, lessons: item.lessons.map((row) => row.id === lesson.id ? { ...row, content: value } : row) } : item) })} />
                     {editable && <Button type="button" variant="outline" disabled={busy} onClick={() => saveLesson(module.id, lesson.id, lesson.title, lesson.content || "")}>{t("saveLesson")}</Button>}
                   </div>
                 ))}
                 {editable && <form onSubmit={(e) => addLesson(e, module.id)} className="space-y-2 border-t pt-3">
                   <Field label={t("lessonName")}><Input required maxLength={200} value={lessonDrafts[module.id]?.title || ""} onChange={(e) => setLessonDrafts((all) => ({ ...all, [module.id]: { title: e.target.value, content: all[module.id]?.content || "" } }))} /></Field>
-                  <Field label={t("lessonContent")}><Textarea rows={4} maxLength={30000} value={lessonDrafts[module.id]?.content || ""} onChange={(e) => setLessonDrafts((all) => ({ ...all, [module.id]: { title: all[module.id]?.title || "", content: e.target.value } }))} /></Field>
+                  <div><Label>{t("lessonContent")}</Label><MarkdownEditor aria-label={t("lessonContent")} rows={6} maxLength={30000} value={lessonDrafts[module.id]?.content || ""} onChange={(value) => setLessonDrafts((all) => ({ ...all, [module.id]: { title: all[module.id]?.title || "", content: value } }))} /></div>
                   <Button disabled={busy}>{t("addLesson")}</Button>
                 </form>}
               </section>

@@ -1,32 +1,106 @@
 "use client";
-import { useEffect, useRef, useState } from "react";
+import { Suspense, useCallback, useEffect, useRef, useState } from "react";
+import { usePathname, useRouter, useSearchParams } from "next/navigation";
 import { api, post } from "@/lib/api";
 import { useT } from "@/lib/i18n";
-import type { Course, TutorReply } from "@/lib/types";
-import { BookIcon, ChatIcon, PlusIcon, SendIcon, SparklesIcon } from "@/components/icons";
-import { Badge, Button, ErrorText, Select, Textarea } from "@/components/ui";
+import type { Course, TutorConversationDetail, TutorConversationSummary, TutorReply, TutorSource } from "@/lib/types";
+import { BookIcon, ChatIcon, ChevronDownIcon, ClipboardIcon, PlusIcon, SendIcon, SparklesIcon } from "@/components/icons";
+import { Markdown } from "@/components/markdown";
+import { Badge, Button, ErrorText, Select, Skeleton, Spinner, Textarea } from "@/components/ui";
 
-interface Msg { role: "user" | "assistant"; text: string; grounded?: boolean; exercise?: string | null }
+interface Msg { role: "user" | "assistant"; text: string; grounded?: boolean; exercise?: string | null; sources?: TutorSource[] }
 
-export default function Tutor() {
+export default function TutorPage() {
+  return <Suspense fallback={null}><Tutor /></Suspense>;
+}
+
+function Sources({ sources }: { sources: TutorSource[] }) {
   const { t } = useT();
+  if (!sources.length) return null;
+  return (
+    <div className="space-y-1.5">
+      <p className="text-xs font-semibold uppercase tracking-wide text-slate-500">{t("sources")}</p>
+      <ol className="space-y-1.5">
+        {sources.map((s, i) => (
+          <li key={s.chunk_id}>
+            <details className="group rounded-xl border border-slate-200 bg-slate-50 text-xs">
+              <summary className="flex cursor-pointer items-center gap-2 rounded-xl px-2.5 py-2 hover:bg-slate-100">
+                <span className="flex h-5 w-5 shrink-0 items-center justify-center rounded-full bg-brand-100 text-[10px] font-bold text-brand-800">{i + 1}</span>
+                <span className="min-w-0 flex-1">
+                  <span className="font-medium text-slate-800">{s.material_title}</span>
+                  {s.page_number !== null && <span className="text-slate-500"> · {t("sourcePage").replace("{page}", String(s.page_number))}</span>}
+                  {s.course_title && <span className="block truncate text-slate-500">{s.course_title}</span>}
+                </span>
+                <ChevronDownIcon size={14} className="shrink-0 text-slate-400 transition-transform group-open:rotate-180" />
+              </summary>
+              <blockquote className="mx-2.5 mb-2.5 border-l-2 border-brand-300 pl-2.5 leading-relaxed text-slate-700">{s.excerpt}</blockquote>
+            </details>
+          </li>
+        ))}
+      </ol>
+    </div>
+  );
+}
+
+function Tutor() {
+  const { t, lang } = useT();
+  const router = useRouter();
+  const pathname = usePathname();
+  const params = useSearchParams();
+  const urlConv = params.get("c");
+
   const [courses, setCourses] = useState<Course[]>([]);
   const [courseId, setCourseId] = useState("");
   const [convId, setConvId] = useState<string | null>(null);
+  const [convCourse, setConvCourse] = useState<{ id: string; title: string } | null>(null);
   const [msgs, setMsgs] = useState<Msg[]>([]);
+  const [history, setHistory] = useState<TutorConversationSummary[] | null>(null);
+  const [historyOpen, setHistoryOpen] = useState(false);
+  const [loadingConv, setLoadingConv] = useState(false);
   const [q, setQ] = useState("");
   const [busy, setBusy] = useState(false);
   const [err, setErr] = useState("");
   const bottom = useRef<HTMLDivElement>(null);
   const box = useRef<HTMLTextAreaElement>(null);
 
-  useEffect(() => { api<Course[]>("/courses").then((c) => setCourses(c.filter((x) => x.enrolled))).catch(() => {}); }, []);
+  const loadHistory = useCallback(() =>
+    api<TutorConversationSummary[]>("/tutor/conversations").then(setHistory).catch(() => setHistory([])), []);
+
+  useEffect(() => {
+    api<Course[]>("/courses").then((c) => setCourses(c.filter((x) => x.enrolled))).catch(() => {});
+    loadHistory();
+  }, [loadHistory]);
+
+  // Open the conversation named in the URL, so a refresh or shared link restores it.
+  useEffect(() => {
+    if (!urlConv || urlConv === convId) return;
+    let cancelled = false;
+    setLoadingConv(true); setErr("");
+    api<TutorConversationDetail>(`/tutor/conversations/${encodeURIComponent(urlConv)}`)
+      .then((d) => {
+        if (cancelled) return;
+        setConvId(d.id);
+        setCourseId(d.course_id || "");
+        setConvCourse(d.course_id ? { id: d.course_id, title: d.course_title || "" } : null);
+        setMsgs(d.messages.map((m) => ({ role: m.role, text: m.content, grounded: m.grounded, exercise: m.practice_exercise, sources: m.sources })));
+      })
+      .catch(() => { if (!cancelled) { setErr(t("chatNotFound")); router.replace(pathname, { scroll: false }); } })
+      .finally(() => { if (!cancelled) setLoadingConv(false); });
+    return () => { cancelled = true; };
+  }, [urlConv, convId, pathname, router, t]);
+
   useEffect(() => { bottom.current?.scrollIntoView({ behavior: "smooth", block: "end" }); }, [msgs, busy]);
   // Grow the composer with its content, up to a limit.
   useEffect(() => {
     const el = box.current; if (!el) return;
     el.style.height = "auto"; el.style.height = `${Math.min(el.scrollHeight, 160)}px`;
   }, [q]);
+  useEffect(() => {
+    if (!historyOpen) return;
+    const onKey = (e: KeyboardEvent) => { if (e.key === "Escape") setHistoryOpen(false); };
+    window.addEventListener("keydown", onKey);
+    return () => window.removeEventListener("keydown", onKey);
+  }, [historyOpen]);
 
   async function ask(question: string) {
     question = question.trim(); if (!question || busy) return;
@@ -34,8 +108,12 @@ export default function Tutor() {
     setMsgs((m) => [...m, { role: "user", text: question }]);
     try {
       const r = await post<TutorReply>("/ai/tutor", { question, course_id: courseId || null, conversation_id: convId });
-      setConvId(r.conversation_id);
-      setMsgs((m) => [...m, { role: "assistant", text: r.answer, grounded: r.grounded, exercise: r.practice_exercise }]);
+      setMsgs((m) => [...m, { role: "assistant", text: r.answer, grounded: r.grounded, exercise: r.practice_exercise, sources: r.sources }]);
+      if (r.conversation_id && r.conversation_id !== convId) {
+        setConvId(r.conversation_id);
+        router.replace(`${pathname}?c=${encodeURIComponent(r.conversation_id)}`, { scroll: false });
+      }
+      loadHistory();
     } catch (e: any) {
       setErr(e.message);
       // Give the question back so the learner doesn't have to retype it.
@@ -45,88 +123,159 @@ export default function Tutor() {
     box.current?.focus();
   }
 
-  function reset() { setConvId(null); setMsgs([]); setErr(""); }
-  function newChat() { reset(); box.current?.focus(); }
+  function reset() {
+    setConvId(null); setConvCourse(null); setMsgs([]); setErr("");
+    if (urlConv) router.replace(pathname, { scroll: false });
+  }
+  function newChat() { reset(); setHistoryOpen(false); box.current?.focus(); }
+  function openConversation(id: string) {
+    setHistoryOpen(false);
+    if (id !== convId) router.replace(`${pathname}?c=${encodeURIComponent(id)}`, { scroll: false });
+  }
+  async function deleteConversation(id: string) {
+    if (!window.confirm(t("deleteChatConfirm"))) return;
+    try {
+      await api(`/tutor/conversations/${encodeURIComponent(id)}`, { method: "DELETE" });
+      setHistory((h) => (h || []).filter((c) => c.id !== id));
+      if (id === convId) reset();
+    } catch (e: any) { setErr(e.message); }
+  }
 
+  const dateFmt = new Intl.DateTimeFormat(lang === "sw" ? "sw" : "en", { day: "numeric", month: "short" });
   const suggestions = [t("tutorSuggest1"), t("tutorSuggest2"), t("tutorSuggest3")];
+  const scopeHasCourse = !courseId || courses.some((c) => c.id === courseId);
+
+  const historyList = (
+    <div className="flex h-full flex-col">
+      <Button variant="outline" size="sm" className="mb-3 w-full" onClick={newChat}><PlusIcon size={16} />{t("newChat")}</Button>
+      <p className="mb-2 hidden px-1 text-xs font-semibold uppercase tracking-wide text-slate-500 lg:block">{t("history")}</p>
+      {history === null ? (
+        <div className="space-y-2">{[0, 1, 2].map((i) => <Skeleton key={i} className="h-12" />)}</div>
+      ) : history.length === 0 ? (
+        <p className="px-1 text-sm text-slate-500">{t("noHistory")}</p>
+      ) : (
+        <ul className="-mx-1 flex-1 space-y-0.5 overflow-y-auto">
+          {history.map((c) => (
+            <li key={c.id} className={`group flex items-start gap-1 rounded-xl ${c.id === convId ? "bg-brand-50" : "hover:bg-slate-100"}`}>
+              <button type="button" onClick={() => openConversation(c.id)} aria-current={c.id === convId ? "true" : undefined}
+                className="min-w-0 flex-1 rounded-xl px-2.5 py-2 text-left">
+                <span className={`block truncate text-sm ${c.id === convId ? "font-semibold text-brand-800" : "font-medium text-slate-800"}`}>{c.title}</span>
+                <span className="block truncate text-xs text-slate-500">
+                  {dateFmt.format(new Date(c.last_message_at || c.created_at))}{c.course_title ? ` · ${c.course_title}` : ""}
+                </span>
+              </button>
+              <button type="button" onClick={() => deleteConversation(c.id)} aria-label={`${t("deleteChat")}: ${c.title}`} title={t("deleteChat")}
+                className="mr-1 mt-1.5 rounded-lg p-1.5 text-slate-400 opacity-100 hover:bg-white hover:text-red-600 md:opacity-0 md:focus:opacity-100 md:group-hover:opacity-100">
+                <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true"><path d="M4 7h16M10 11v6M14 11v6M6 7l1 13h10l1-13M9 7V4h6v3" /></svg>
+              </button>
+            </li>
+          ))}
+        </ul>
+      )}
+    </div>
+  );
 
   return (
-    <div className="mx-auto flex max-w-3xl flex-col gap-4">
-      <div className="flex flex-wrap items-end justify-between gap-3">
-        <h1 className="text-xl font-bold tracking-tight sm:text-2xl">{t("tutor")}</h1>
-        {msgs.length > 0 && <Button variant="outline" size="sm" onClick={newChat}><PlusIcon size={16} />{t("newChat")}</Button>}
-      </div>
-      <label className="flex items-center gap-2 rounded-xl border border-slate-200 bg-white p-1 pl-3 shadow-sm">
-        <BookIcon size={18} className="shrink-0 text-slate-500" />
-        <span className="sr-only">{t("tutorScope")}</span>
-        <Select className="!border-0 focus:!ring-0" value={courseId} onChange={(e) => { setCourseId(e.target.value); reset(); }}>
-          <option value="">{t("allEnrolledMaterials")}</option>
-          {courses.map((c) => <option key={c.id} value={c.id}>{c.title}</option>)}
-        </Select>
-      </label>
-      {courses.length === 0 && <p className="text-xs text-slate-600">{t("noEnrolledCourses")}</p>}
+    <div className="lg:grid lg:grid-cols-[15rem_minmax(0,1fr)] lg:gap-6">
+      <aside className="hidden lg:block">
+        <div className="sticky top-20 max-h-[calc(100vh-6rem)]">{historyList}</div>
+      </aside>
 
-      <div className="min-h-[40vh] space-y-4" aria-live="polite">
-        {msgs.length === 0 && !busy && (
-          <div className="flex flex-col items-center py-8 text-center">
-            <span className="mb-3 flex h-14 w-14 items-center justify-center rounded-2xl bg-brand-50 text-brand-700"><ChatIcon size={28} /></span>
-            <p className="font-semibold">{t("tutorEmptyTitle")}</p>
-            <p className="mt-1 max-w-sm text-sm text-slate-600">{t("tutorEmptyBody")}</p>
-            <div className="mt-5 flex flex-wrap justify-center gap-2">
-              {suggestions.map((s) => (
-                <button key={s} type="button" onClick={() => ask(s)}
-                  className="rounded-full border border-slate-200 bg-white px-3 py-2 text-sm text-slate-700 shadow-sm hover:border-brand-300 hover:bg-brand-50">
-                  {s}
-                </button>
-              ))}
+      {/* History drawer on small screens. */}
+      {historyOpen && (
+        <div className="fixed inset-0 z-40 lg:hidden" role="dialog" aria-modal="true" aria-label={t("history")}>
+          <div className="absolute inset-0 bg-slate-900/40" onClick={() => setHistoryOpen(false)} />
+          <div className="absolute inset-y-0 left-0 flex w-[85%] max-w-xs animate-fade-in flex-col bg-white p-4 shadow-xl">
+            <div className="mb-3 flex items-center justify-between">
+              <span className="font-semibold">{t("history")}</span>
+              <Button variant="ghost" size="sm" onClick={() => setHistoryOpen(false)}>{t("closePanel")}</Button>
             </div>
+            <div className="min-h-0 flex-1">{historyList}</div>
           </div>
-        )}
-        {msgs.map((m, i) => m.role === "user" ? (
-          <div key={i} className="ml-auto max-w-[85%] animate-fade-in rounded-2xl rounded-br-md bg-brand-600 px-4 py-2.5 text-sm text-white shadow-sm">
-            <p className="whitespace-pre-wrap">{m.text}</p>
+        </div>
+      )}
+
+      <div className="mx-auto flex w-full max-w-3xl flex-col gap-4">
+        <div className="flex flex-wrap items-end justify-between gap-3">
+          <h1 className="text-xl font-bold tracking-tight sm:text-2xl">{t("tutor")}</h1>
+          <div className="flex gap-2 lg:hidden">
+            <Button variant="outline" size="sm" onClick={() => setHistoryOpen(true)}><ClipboardIcon size={16} />{t("history")}</Button>
+            {msgs.length > 0 && <Button variant="outline" size="sm" onClick={newChat} aria-label={t("newChat")}><PlusIcon size={16} /></Button>}
           </div>
-        ) : (
-          <div key={i} className="flex animate-fade-in gap-2">
-            <span className="mt-1 flex h-8 w-8 shrink-0 items-center justify-center rounded-full bg-brand-100 text-brand-700"><SparklesIcon size={16} /></span>
-            <div className="max-w-[85%] rounded-2xl rounded-tl-md border border-slate-200 bg-white px-4 py-3 text-sm shadow-sm">
-              <p className="whitespace-pre-wrap leading-relaxed text-slate-800">{m.text}</p>
-              <div className="mt-3 space-y-2">
-                <Badge tone={m.grounded ? "green" : "amber"}>{m.grounded ? t("fromMaterials") : t("generalGuidance")}</Badge>
-                {m.exercise && (
-                  <div className="rounded-xl border border-sky-100 bg-sky-50 p-3 text-sm text-sky-900">
-                    <p className="mb-1 text-xs font-semibold uppercase tracking-wide">{t("practice")}</p>
-                    <p className="whitespace-pre-wrap">{m.exercise}</p>
-                  </div>
-                )}
+        </div>
+        <label className="flex items-center gap-2 rounded-xl border border-slate-200 bg-white p-1 pl-3 shadow-sm">
+          <BookIcon size={18} className="shrink-0 text-slate-500" />
+          <span className="sr-only">{t("tutorScope")}</span>
+          <Select className="!border-0 focus:!ring-0" value={courseId} onChange={(e) => { setCourseId(e.target.value); reset(); }}>
+            <option value="">{t("allEnrolledMaterials")}</option>
+            {courses.map((c) => <option key={c.id} value={c.id}>{c.title}</option>)}
+            {!scopeHasCourse && convCourse && <option value={convCourse.id}>{convCourse.title}</option>}
+          </Select>
+        </label>
+        {courses.length === 0 && <p className="text-xs text-slate-600">{t("noEnrolledCourses")}</p>}
+
+        <div className="min-h-[40vh] space-y-4" aria-live="polite">
+          {loadingConv && <div className="flex justify-center py-10 text-brand-600"><Spinner className="h-6 w-6" /></div>}
+          {!loadingConv && msgs.length === 0 && !busy && (
+            <div className="flex flex-col items-center py-8 text-center">
+              <span className="mb-3 flex h-14 w-14 items-center justify-center rounded-2xl bg-brand-50 text-brand-700"><ChatIcon size={28} /></span>
+              <p className="font-semibold">{t("tutorEmptyTitle")}</p>
+              <p className="mt-1 max-w-sm text-sm text-slate-600">{t("tutorEmptyBody")}</p>
+              <div className="mt-5 flex flex-wrap justify-center gap-2">
+                {suggestions.map((s) => (
+                  <button key={s} type="button" onClick={() => ask(s)}
+                    className="rounded-full border border-slate-200 bg-white px-3 py-2 text-sm text-slate-700 shadow-sm hover:border-brand-300 hover:bg-brand-50">
+                    {s}
+                  </button>
+                ))}
               </div>
             </div>
-          </div>
-        ))}
-        {busy && (
-          <div className="flex gap-2" role="status">
-            <span className="flex h-8 w-8 shrink-0 items-center justify-center rounded-full bg-brand-100 text-brand-700"><SparklesIcon size={16} /></span>
-            <div className="flex items-center gap-1 rounded-2xl rounded-tl-md border border-slate-200 bg-white px-4 py-3">
-              <span className="sr-only">{t("thinking")}</span>
-              {[0, 1, 2].map((d) => <span key={d} className="h-2 w-2 animate-dot-bounce rounded-full bg-brand-500" style={{ animationDelay: `${d * 0.16}s` }} />)}
+          )}
+          {!loadingConv && msgs.map((m, i) => m.role === "user" ? (
+            <div key={i} className="ml-auto max-w-[85%] animate-fade-in rounded-2xl rounded-br-md bg-brand-600 px-4 py-2.5 text-sm text-white shadow-sm">
+              <p className="whitespace-pre-wrap">{m.text}</p>
             </div>
-          </div>
-        )}
-        <div ref={bottom} />
-      </div>
-
-      <ErrorText msg={err} />
-      <form onSubmit={(e) => { e.preventDefault(); ask(q); }}
-        className="sticky bottom-[76px] z-10 -mx-4 bg-gradient-to-t from-slate-50 via-slate-50 to-slate-50/0 px-4 pb-2 pt-4 md:bottom-0">
-        <div className="flex items-end gap-2 rounded-2xl border border-slate-300 bg-white p-2 shadow-sm focus-within:border-brand-500 focus-within:ring-2 focus-within:ring-brand-100">
-          <Textarea ref={box} rows={1} value={q} aria-label={t("tutorPlaceholder")} placeholder={t("tutorPlaceholder")}
-            className="max-h-40 resize-none !border-0 px-2 py-2 focus:!ring-0"
-            onChange={(e) => setQ(e.target.value)}
-            onKeyDown={(e) => { if (e.key === "Enter" && !e.shiftKey && !e.nativeEvent.isComposing) { e.preventDefault(); ask(q); } }} />
-          <Button className="shrink-0 !px-3" disabled={!q.trim()} loading={busy} aria-label={t("ask")}><SendIcon size={18} /></Button>
+          ) : (
+            <div key={i} className="flex animate-fade-in gap-2">
+              <span className="mt-1 flex h-8 w-8 shrink-0 items-center justify-center rounded-full bg-brand-100 text-brand-700"><SparklesIcon size={16} /></span>
+              <div className="min-w-0 max-w-[85%] space-y-3 rounded-2xl rounded-tl-md border border-slate-200 bg-white px-4 py-3 shadow-sm">
+                <Markdown variant="chat">{m.text}</Markdown>
+                <Badge tone={m.grounded ? "green" : "amber"}>{m.grounded ? t("fromMaterials") : t("generalGuidance")}</Badge>
+                {m.exercise && (
+                  <div className="rounded-xl border border-sky-100 bg-sky-50 p-3 text-sky-900">
+                    <p className="mb-1 text-xs font-semibold uppercase tracking-wide">{t("practice")}</p>
+                    <Markdown variant="chat" className="!text-sky-900">{m.exercise}</Markdown>
+                  </div>
+                )}
+                <Sources sources={m.sources || []} />
+              </div>
+            </div>
+          ))}
+          {busy && (
+            <div className="flex gap-2" role="status">
+              <span className="flex h-8 w-8 shrink-0 items-center justify-center rounded-full bg-brand-100 text-brand-700"><SparklesIcon size={16} /></span>
+              <div className="flex items-center gap-1 rounded-2xl rounded-tl-md border border-slate-200 bg-white px-4 py-3">
+                <span className="sr-only">{t("thinking")}</span>
+                {[0, 1, 2].map((d) => <span key={d} className="h-2 w-2 animate-dot-bounce rounded-full bg-brand-500" style={{ animationDelay: `${d * 0.16}s` }} />)}
+              </div>
+            </div>
+          )}
+          <div ref={bottom} />
         </div>
-        <p className="mt-1 hidden text-center text-[11px] text-slate-500 sm:block">{t("sendHint")}</p>
-      </form>
+
+        <ErrorText msg={err} />
+        <form onSubmit={(e) => { e.preventDefault(); ask(q); }}
+          className="sticky bottom-[76px] z-10 -mx-4 bg-gradient-to-t from-slate-50 via-slate-50 to-slate-50/0 px-4 pb-2 pt-4 md:bottom-0">
+          <div className="flex items-end gap-2 rounded-2xl border border-slate-300 bg-white p-2 shadow-sm focus-within:border-brand-500 focus-within:ring-2 focus-within:ring-brand-100">
+            <Textarea ref={box} rows={1} value={q} aria-label={t("tutorPlaceholder")} placeholder={t("tutorPlaceholder")}
+              className="max-h-40 resize-none !border-0 px-2 py-2 focus:!ring-0"
+              onChange={(e) => setQ(e.target.value)}
+              onKeyDown={(e) => { if (e.key === "Enter" && !e.shiftKey && !e.nativeEvent.isComposing) { e.preventDefault(); ask(q); } }} />
+            <Button className="shrink-0 !px-3" disabled={!q.trim() || loadingConv} loading={busy} aria-label={t("ask")}><SendIcon size={18} /></Button>
+          </div>
+          <p className="mt-1 hidden text-center text-[11px] text-slate-500 sm:block">{t("sendHint")}</p>
+        </form>
+      </div>
     </div>
   );
 }

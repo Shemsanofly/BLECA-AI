@@ -3,22 +3,61 @@
 from copy import deepcopy
 
 
-def chunk_text(text: str, size: int = 900, overlap: int = 120) -> list[str]:
-    text = " ".join(text.split())
-    if not text:
-        return []
-    chunks, start = [], 0
+def _chunk_spans(text: str, size: int, overlap: int) -> list[tuple[int, str]]:
+    """Split whitespace-normalized text into overlapping chunks with their start offsets."""
+    spans, start = [], 0
     while start < len(text):
         end = min(start + size, len(text))
         if end < len(text):  # prefer to break at a sentence/space
             cut = max(text.rfind(". ", start, end), text.rfind(" ", start, end))
             if cut > start + size // 2:
                 end = cut + 1
-        chunks.append(text[start:end].strip())
+        raw = text[start:end]
+        chunk = raw.strip()
+        if chunk:
+            spans.append((start + len(raw) - len(raw.lstrip()), chunk))
         if end >= len(text):
             break
         start = max(end - overlap, start + 1)
-    return [c for c in chunks if c]
+    return spans
+
+
+def chunk_text(text: str, size: int = 900, overlap: int = 120) -> list[str]:
+    return [chunk for _, chunk in _chunk_spans(" ".join(text.split()), size, overlap)]
+
+
+def chunk_pages(pages: list[str], size: int = 900, overlap: int = 120) -> list[tuple[str, int]]:
+    """Chunk a paged document and return (chunk, 1-based page where the chunk starts).
+
+    Produces exactly the same chunks as chunk_text("\n".join(pages)), so existing
+    retrieval behaviour is unchanged; only the page attribution is added."""
+    starts: list[tuple[int, int]] = []   # (offset in joined text, page number)
+    parts: list[str] = []
+    offset = 0
+    for number, page in enumerate(pages, start=1):
+        normalized = " ".join(page.split())
+        if not normalized:
+            continue
+        if parts:
+            offset += 1  # the joining space
+        starts.append((offset, number))
+        parts.append(normalized)
+        offset += len(normalized)
+    joined = " ".join(parts)
+    result = []
+    for start, chunk in _chunk_spans(joined, size, overlap):
+        page = next(number for begin, number in reversed(starts) if begin <= start)
+        result.append((chunk, page))
+    return result
+
+
+def excerpt(text: str, limit: int = 280) -> str:
+    """Shorten text for display, cutting at a word boundary."""
+    text = " ".join(text.split())
+    if len(text) <= limit:
+        return text
+    cut = text.rfind(" ", 0, limit)
+    return text[:cut if cut > limit // 2 else limit].rstrip(" .,;:") + "…"
 
 
 def order_with_prerequisites(

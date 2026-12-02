@@ -14,10 +14,25 @@ Supabase remains in use for Auth and private PDF Storage:
 2. Create a private Storage bucket named `course-materials`.
 3. Keep the Supabase URL and service-role key in backend environment variables.
    The browser receives only the public anon key.
-4. Apply SQL files `001_schema.sql` through `005_course_assessments.sql` to a
+4. Apply SQL files `001_schema.sql` through `006_tutor_citations.sql` to a
    **fresh PostgreSQL database**, in numeric order. On Windows, run
    `scripts/local-db.ps1 -IncludeDemoSeed`; it connects with `DATABASE_URL` and
    also loads demo content. The SQL setup does not require pgvector.
+5. Password reset: under Supabase Auth > URL Configuration, set **Site URL** to the
+   frontend URL and add `<frontend-url>/reset-password` to **Redirect URLs**
+   (also `http://localhost:3000/reset-password` for local work). The default
+   "Reset Password" email works when the learner opens the link in the same
+   browser they requested it from. To make links work on any device, change that
+   email template's link to
+   `{{ .SiteURL }}/reset-password?token_hash={{ .TokenHash }}&type=recovery`.
+
+### Upgrading an existing database
+
+Apply only the migrations you have not run yet. For this release that is
+`006_tutor_citations.sql`; **apply it before deploying the backend**, because the
+AI Tutor now stores practice exercises and the indexer stores page numbers.
+Materials indexed earlier show citations without page numbers until an
+instructor clicks "Approve and index" for them again.
 
 ## 2. Backend on Render
 

@@ -1,5 +1,5 @@
 "use client";
-import React, { useEffect } from "react";
+import React, { useEffect, useId } from "react";
 import Link from "next/link";
 import { AlertIcon, CheckIcon, InfoIcon } from "./icons";
 
@@ -55,14 +55,24 @@ export const Textarea = React.forwardRef<HTMLTextAreaElement, React.TextareaHTML
 export const Select = (p: React.SelectHTMLAttributes<HTMLSelectElement>) => <select {...p} className={`${field} ${p.className || ""}`} />;
 export const Label = ({ children }: { children: React.ReactNode }) => <span className="mb-1 block text-sm font-medium text-slate-700">{children}</span>;
 
-/** Label + control + optional hint. Wrapping in <label> associates the text with the control for screen readers. */
-export const Field = ({ label, hint, children, className = "" }: { label: React.ReactNode; hint?: React.ReactNode; children: React.ReactNode; className?: string }) => (
-  <label className={`block ${className}`}>
-    <Label>{label}</Label>
-    {children}
-    {hint && <span className="mt-1 block text-xs text-slate-500">{hint}</span>}
-  </label>
-);
+/**
+ * Label + control + optional hint. The label is tied to the control by id and the hint
+ * by aria-describedby, so screen readers announce "label, value, hint" cleanly even when
+ * the control contains its own buttons (e.g. show/hide password).
+ */
+export function Field({ label, hint, children, className = "" }: { label: React.ReactNode; hint?: React.ReactNode; children: React.ReactElement; className?: string }) {
+  const autoId = useId();
+  const id: string = children.props.id ?? autoId;
+  const hintId = `${id}-hint`;
+  const describedBy = [children.props["aria-describedby"], hint ? hintId : null].filter(Boolean).join(" ") || undefined;
+  return (
+    <div className={className}>
+      <label htmlFor={id} className="mb-1 block text-sm font-medium text-slate-700">{label}</label>
+      {React.cloneElement(children, { id, "aria-describedby": describedBy })}
+      {hint && <p id={hintId} className="mt-1 text-xs text-slate-500">{hint}</p>}
+    </div>
+  );
+}
 
 type Tone = "error" | "success" | "info" | "warning";
 const alertTone: Record<Tone, string> = {

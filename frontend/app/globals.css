@@ -17,3 +17,29 @@
 @media (prefers-reduced-motion: reduce) {
   *, *::before, *::after { animation-duration: 0.01ms !important; transition-duration: 0.01ms !important; }
 }
+
+/* Markdown content (lessons and tutor replies). Raw HTML is never rendered. */
+@layer components {
+  .md { @apply text-[15px] leading-relaxed text-slate-800 break-words; }
+  .md > * + * { @apply mt-3; }
+  .md h1 { @apply text-xl font-bold text-slate-900; }
+  .md h2 { @apply text-lg font-bold text-slate-900; }
+  .md h3, .md h4 { @apply text-base font-semibold text-slate-900; }
+  .md :is(h1, h2, h3, h4) { @apply mt-5 first:mt-0; }
+  .md a { @apply font-medium text-brand-700 underline underline-offset-2 hover:text-brand-800; }
+  .md strong { @apply font-semibold text-slate-900; }
+  .md ul { @apply list-disc space-y-1 pl-5; }
+  .md ol { @apply list-decimal space-y-1 pl-5; }
+  .md li > :is(ul, ol) { @apply mt-1; }
+  .md blockquote { @apply border-l-4 border-brand-200 bg-brand-50/50 py-1 pl-3 text-slate-700; }
+  .md code { @apply rounded bg-slate-100 px-1.5 py-0.5 font-mono text-[0.85em] text-slate-900; }
+  .md pre { @apply overflow-x-auto rounded-xl bg-slate-900 p-3 text-sm leading-normal text-slate-100; }
+  .md pre code { @apply bg-transparent p-0 text-inherit; }
+  .md hr { @apply border-slate-200; }
+  .md img { @apply max-w-full rounded-lg; }
+  .md .md-table { @apply overflow-x-auto; }
+  .md table { @apply w-full border-collapse text-sm; }
+  .md th, .md td { @apply border border-slate-200 px-2 py-1 text-left; }
+  .md th { @apply bg-slate-50 font-semibold; }
+  .md-chat { @apply text-sm; }
+}

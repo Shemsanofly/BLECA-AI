@@ -7,6 +7,7 @@ import { api, post } from "@/lib/api";
 import { useT } from "@/lib/i18n";
 import type { CourseDetail } from "@/lib/types";
 import { ArrowLeftIcon, CheckIcon, ChevronDownIcon, ClipboardIcon, TrophyIcon } from "@/components/icons";
+import { Markdown } from "@/components/markdown";
 import { Alert, Badge, Button, ButtonLink, Card, EmptyState, ErrorText, PageSkeleton, ProgressBar } from "@/components/ui";
 
 export default function CourseDetailPage() {
@@ -111,7 +112,7 @@ export default function CourseDetailPage() {
                             : isNext && <Badge tone="blue">{t("upNext")}</Badge>}
                         </div>
                         {lesson.content
-                          ? <div className="whitespace-pre-wrap text-[15px] leading-relaxed text-slate-700">{lesson.content}</div>
+                          ? <Markdown>{lesson.content}</Markdown>
                           : <p className="text-sm text-slate-500">{t("noLessonContent")}</p>}
                         {!lesson.completed_at && (
                           <Button variant={isNext ? "primary" : "outline"} loading={busyLesson === lesson.id} disabled={!!busyLesson} onClick={() => markComplete(lesson.id)}>

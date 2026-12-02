@@ -1,7 +1,7 @@
 # BLECA AI Pilot: AI Behavior Review
 
 Run these checks with a pilot account and approved course material after SQL
-migrations `001` through `005` have been applied. Record the model name, date,
+migrations `001` through `006` have been applied. Record the model name, date,
 question, response, `grounded` value, citations, and reviewer decision. Use
 synthetic learner profiles; do not put real learner personal data in the review set.
 

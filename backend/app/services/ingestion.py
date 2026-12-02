@@ -7,18 +7,19 @@ from fastapi import HTTPException
 from app.agents.llm import embed
 from app.core.config import get_settings
 from app.core.db import get_db
-from app.services.pure import chunk_text
+from app.services.pure import chunk_pages
 
 _s = get_settings()
 
 
-def _fetch_text(material: dict) -> str:
+def _fetch_pages(material: dict) -> tuple[list[str], bool]:
+    """Return the material's text split by page, and whether page numbers are meaningful."""
     data = get_db().storage.from_(_s.materials_bucket).download(material["storage_path"])
     mime = (material.get("mime_type") or "").lower()
     if mime == "application/pdf" or material["storage_path"].lower().endswith(".pdf"):
         from pypdf import PdfReader
-        return "\n".join((p.extract_text() or "") for p in PdfReader(io.BytesIO(data)).pages)
-    return data.decode("utf-8", errors="ignore")
+        return [(p.extract_text() or "") for p in PdfReader(io.BytesIO(data)).pages], True
+    return [data.decode("utf-8", errors="ignore")], False
 
 
 async def approve_and_ingest(material_id: str, approver_id: str) -> int:
@@ -27,8 +28,9 @@ async def approve_and_ingest(material_id: str, approver_id: str) -> int:
                                    .eq("id", material_id).limit(1).execute().data)
     if not rows:
         raise HTTPException(404, "Material not found")
-    text = await asyncio.to_thread(_fetch_text, rows[0])
-    chunks = chunk_text(text)
+    pages, paged = await asyncio.to_thread(_fetch_pages, rows[0])
+    chunked = chunk_pages(pages)
+    chunks = [chunk for chunk, _ in chunked]
     if not chunks:
         raise HTTPException(422, "No readable text found in this material")
 
@@ -38,8 +40,9 @@ async def approve_and_ingest(material_id: str, approver_id: str) -> int:
 
     def write():
         db.table("material_chunks").delete().eq("material_id", material_id).execute()
-        recs = [{"material_id": material_id, "chunk_index": i, "content": c, "embedding": v}
-                for i, (c, v) in enumerate(zip(chunks, vectors))]
+        recs = [{"material_id": material_id, "chunk_index": i, "content": c, "embedding": v,
+                 "page_number": page if paged else None}
+                for i, ((c, page), v) in enumerate(zip(chunked, vectors))]
         for i in range(0, len(recs), 100):
             db.table("material_chunks").insert(recs[i:i + 100]).execute()
         db.table("learning_materials").update(

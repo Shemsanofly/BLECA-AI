@@ -9,6 +9,7 @@ from app.core.db import get_db
 from app.core.security import CurrentUser
 from app.schemas.agents import TutorInput, TutorLLMOut, TutorOutput
 from app.services.pure import tutor_course_scope
+from app.services.tutor_service import valid_uuid, resolve_sources
 
 _s = get_settings()
 
@@ -35,6 +36,8 @@ def _prepare(user_id: str, inp: TutorInput) -> dict:
     lvl = db.table("learner_profiles").select("current_level").eq("user_id", user_id).limit(1).execute().data
     history = []
     if inp.conversation_id:
+        if not valid_uuid(inp.conversation_id):
+            raise HTTPException(404, "Conversation not found.")
         conv = (db.table("tutor_conversations").select("id").eq("id", inp.conversation_id)
                 .eq("learner_id", user_id).limit(1).execute().data)
         if not conv:
@@ -71,10 +74,16 @@ class TutorAgent(BaseAgent[TutorInput, TutorOutput]):
                   f"<question>\n{inp.question}\n</question>")
         out = await generate_structured(system=SYSTEM, prompt=prompt, schema=TutorLLMOut,
                                         usage=usage, temperature=0.4)
-        cited = [chunks[n - 1]["id"] for n in out.cited_numbers if 1 <= n <= len(chunks)]
+        cited = list(dict.fromkeys(chunks[n - 1]["id"] for n in out.cited_numbers if 1 <= n <= len(chunks)))
+        grounded = bool(out.grounded and cited)   # cannot claim grounded without sources
+        # Only grounded answers carry citations, so a stored reply's sources always
+        # match the "from course materials" label shown to the learner.
+        cited = cited if grounded else []
+        sources = await asyncio.to_thread(resolve_sources, cited)
         return TutorOutput(
             answer=out.answer,
-            grounded=bool(out.grounded and cited),   # cannot claim grounded without sources
+            grounded=grounded,
             source_chunk_ids=cited,
+            sources=sources,
             practice_exercise=out.practice_exercise or None,
         )

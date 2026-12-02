@@ -72,6 +72,19 @@ const en = {
   upNext: "Up next", profileSubtitle: "Tell us about yourself so we can personalise your learning.",
   publishConfirm: "Publish this course? Learners will be able to enrol and its structure becomes read-only.",
   menu: "Main navigation", switchLanguage: "Switch language", review: "Review", lessonsTotal: "{count} lessons", bestScoreLabel: "Best score", passMarkLabel: "Pass mark",
+  sources: "Sources", sourcePage: "p. {page}", history: "History", noHistory: "No past conversations yet.",
+  deleteChat: "Delete conversation", deleteChatConfirm: "Delete this conversation? This can't be undone.",
+  chatNotFound: "That conversation could not be loaded.", closePanel: "Close",
+  markdownHint: "Formatting: **bold**, *italic*, - lists, `code`, ## headings", write: "Write", preview: "Preview",
+  nothingToPreview: "Nothing to preview yet.",
+  forgotPassword: "Forgot password?", resetTitle: "Reset your password",
+  resetIntro: "Enter your account email and we'll send you a link to choose a new password.", sendResetLink: "Send reset link",
+  resetSent: "If an account exists for that email, a reset link is on its way. Check your inbox and spam folder.",
+  backToLogin: "Back to log in", newPasswordTitle: "Choose a new password", newPassword: "New password",
+  confirmPassword: "Confirm new password", passwordsDontMatch: "The passwords don't match.", savePassword: "Save new password",
+  passwordUpdated: "Your password has been changed. Taking you to your dashboard…",
+  resetLinkInvalid: "This reset link is invalid or has expired. Request a new one.", requestNewLink: "Request a new link",
+  verifyingLink: "Checking your reset link…",
 } as const;
 
 type Dictionary = Record<keyof typeof en, string>;
@@ -146,6 +159,19 @@ const sw: Dictionary = {
   upNext: "Linalofuata", profileSubtitle: "Tuambie kukuhusu ili tubinafsishe masomo yako.",
   publishConfirm: "Chapisha kozi hii? Wanafunzi wataweza kujiunga na muundo wake hautaweza kuhaririwa.",
   menu: "Urambazaji mkuu", switchLanguage: "Badilisha lugha", review: "Kagua", lessonsTotal: "Masomo {count}", bestScoreLabel: "Alama bora", passMarkLabel: "Alama ya kufaulu",
+  sources: "Vyanzo", sourcePage: "uk. {page}", history: "Historia", noHistory: "Bado hakuna mazungumzo ya awali.",
+  deleteChat: "Futa mazungumzo", deleteChatConfirm: "Futa mazungumzo haya? Hatua hii haiwezi kutenduliwa.",
+  chatNotFound: "Mazungumzo hayo hayakuweza kupakiwa.", closePanel: "Funga",
+  markdownHint: "Mpangilio: **herufi nzito**, *mlalo*, - orodha, `msimbo`, ## vichwa", write: "Andika", preview: "Hakiki",
+  nothingToPreview: "Bado hakuna cha kuhakiki.",
+  forgotPassword: "Umesahau nenosiri?", resetTitle: "Weka upya nenosiri lako",
+  resetIntro: "Weka barua pepe ya akaunti yako, nasi tutakutumia kiungo cha kuchagua nenosiri jipya.", sendResetLink: "Tuma kiungo",
+  resetSent: "Ikiwa akaunti ipo kwa barua pepe hiyo, kiungo kimetumwa. Angalia kikasha chako na folda ya barua taka.",
+  backToLogin: "Rudi kuingia", newPasswordTitle: "Chagua nenosiri jipya", newPassword: "Nenosiri jipya",
+  confirmPassword: "Thibitisha nenosiri jipya", passwordsDontMatch: "Manenosiri hayalingani.", savePassword: "Hifadhi nenosiri jipya",
+  passwordUpdated: "Nenosiri lako limebadilishwa. Tunakupeleka kwenye dashibodi…",
+  resetLinkInvalid: "Kiungo hiki si sahihi au muda wake umeisha. Omba kingine.", requestNewLink: "Omba kiungo kipya",
+  verifyingLink: "Inakagua kiungo chako…",
 };
 
 type Lang = "en" | "sw";

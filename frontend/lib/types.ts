@@ -20,4 +20,8 @@ export interface ManagedCourse {
 export interface RoadmapItem { position: number; reason: string; status: string; courses: { id: string; title: string; level: string | null } }
 export interface Roadmap { id: string; version: number; rationale: string; roadmap_items: RoadmapItem[] }
 export interface ProfileAnalysis { summary: string; suggested_level: string; recommended_track: string; focus_skills: string[] }
-export interface TutorReply { answer: string; grounded: boolean; practice_exercise: string | null; conversation_id: string | null }
+export interface TutorSource { chunk_id: string; material_id: string; material_title: string; course_id: string | null; course_title: string | null; page_number: number | null; excerpt: string }
+export interface TutorReply { answer: string; grounded: boolean; sources: TutorSource[]; practice_exercise: string | null; conversation_id: string | null }
+export interface TutorConversationSummary { id: string; course_id: string | null; course_title: string | null; title: string; created_at: string; last_message_at: string | null }
+export interface TutorMessage { id: string; role: "user" | "assistant"; content: string; grounded: boolean; sources: TutorSource[]; practice_exercise: string | null; created_at: string }
+export interface TutorConversationDetail { id: string; course_id: string | null; course_title: string | null; messages: TutorMessage[] }

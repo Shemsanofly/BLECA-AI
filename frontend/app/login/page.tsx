@@ -28,7 +28,12 @@ export default function Login() {
       footer={<>{t("noAccount")} <Link className="font-semibold text-brand-700 hover:underline" href="/signup">{t("signup")}</Link></>}>
       <form onSubmit={submit} className="space-y-4">
         <Field label={t("email")}><Input type="email" autoComplete="email" required value={email} onChange={(e) => setEmail(e.target.value)} /></Field>
-        <Field label={t("password")}><PasswordInput autoComplete="current-password" required value={password} onChange={(e) => setPassword(e.target.value)} /></Field>
+        <div>
+          <Field label={t("password")}><PasswordInput autoComplete="current-password" required value={password} onChange={(e) => setPassword(e.target.value)} /></Field>
+          <div className="mt-1.5 text-right">
+            <Link href="/forgot-password" className="text-sm font-medium text-brand-700 hover:underline">{t("forgotPassword")}</Link>
+          </div>
+        </div>
         <ErrorText msg={err} />
         <Button className="w-full" loading={busy}>{t("login")}</Button>
       </form>
