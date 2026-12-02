@@ -14,7 +14,7 @@ Supabase remains in use for Auth and private PDF Storage:
 2. Create a private Storage bucket named `course-materials`.
 3. Keep the Supabase URL and service-role key in backend environment variables.
    The browser receives only the public anon key.
-4. Apply SQL files `001_schema.sql` through `006_tutor_citations.sql` to a
+4. Apply SQL files `001_schema.sql` through `007_admin_tools.sql` to a
    **fresh PostgreSQL database**, in numeric order. On Windows, run
    `scripts/local-db.ps1 -IncludeDemoSeed`; it connects with `DATABASE_URL` and
    also loads demo content. The SQL setup does not require pgvector.
@@ -28,11 +28,13 @@ Supabase remains in use for Auth and private PDF Storage:
 
 ### Upgrading an existing database
 
-Apply only the migrations you have not run yet. For this release that is
-`006_tutor_citations.sql`; **apply it before deploying the backend**, because the
-AI Tutor now stores practice exercises and the indexer stores page numbers.
-Materials indexed earlier show citations without page numbers until an
-instructor clicks "Approve and index" for them again.
+Apply only the migrations you have not run yet, **before deploying the backend**:
+
+- `006_tutor_citations.sql`: the AI Tutor stores practice exercises and the indexer
+  stores page numbers. Materials indexed earlier show citations without page numbers
+  until an instructor clicks "Approve and index" for them again.
+- `007_admin_tools.sql`: stores each user's email on sign-in so admins can find
+  people by email. Existing users are searchable by name until they next sign in.
 
 ## 2. Backend on Render
 
@@ -85,8 +87,9 @@ Storage credentials are required only for PDF operations.
 
 ## 5. First admin and learner journey
 
-Sign up through the app, then use the new user's Supabase Auth UUID to grant an
-admin role in the local PostgreSQL database:
+Sign up through the app, then use the new user's Supabase Auth UUID to grant the
+first admin role in the local PostgreSQL database. After that, admins can find
+people by email or name and change roles on the Admin page.
 
 ```sql
 insert into user_roles(user_id, role)
@@ -101,3 +104,18 @@ application records appear in the local PostgreSQL database.
 The browser uses Supabase Auth only. All application data goes through FastAPI;
 keep PostgreSQL, Supabase service-role, and Gemini credentials out of browser
 configuration.
+
+## 6. Checks
+
+CI (`.github/workflows/ci.yml`) runs these on every pull request; run them locally
+before pushing:
+
+```bash
+cd backend && python -m pytest -q
+cd frontend && npm run lint && npm run typecheck && npm run test:e2e
+```
+
+`npm run test:e2e` builds the frontend and runs Playwright tests against
+`frontend/e2e/mock-server.mjs`, a local stand-in for Supabase Auth and the API, so
+it needs no real services or secrets. Install the browser once with
+`npx playwright install chromium`.

@@ -8,6 +8,8 @@ const components: Components = {
     const external = !!href && /^https?:\/\//i.test(href);
     return <a {...p} href={href} {...(external ? { target: "_blank", rel: "noopener noreferrer nofollow" } : {})}>{children}</a>;
   },
+  // Lesson images can come from any host, which next/image can't serve without a domain allowlist.
+  // eslint-disable-next-line @next/next/no-img-element
   img: ({ node: _node, alt, ...p }) => <img {...p} alt={alt || ""} loading="lazy" />,
   table: ({ node: _node, ...p }) => <div className="md-table"><table {...p} /></div>,
 };

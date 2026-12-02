@@ -25,3 +25,6 @@ export interface TutorReply { answer: string; grounded: boolean; sources: TutorS
 export interface TutorConversationSummary { id: string; course_id: string | null; course_title: string | null; title: string; created_at: string; last_message_at: string | null }
 export interface TutorMessage { id: string; role: "user" | "assistant"; content: string; grounded: boolean; sources: TutorSource[]; practice_exercise: string | null; created_at: string }
 export interface TutorConversationDetail { id: string; course_id: string | null; course_title: string | null; messages: TutorMessage[] }
+
+export type Role = "admin" | "instructor" | "mentor" | "learner";
+export interface UserSummary { id: string; full_name: string | null; email: string | null; roles: Role[] }

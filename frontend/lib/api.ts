@@ -19,6 +19,8 @@ export async function api<T>(path: string, init: RequestInit = {}): Promise<T> {
     } catch {}
     throw new Error(msg);
   }
+  // 204 No Content (e.g. deletes) has no body to parse.
+  if (res.status === 204 || res.headers.get("content-length") === "0") return undefined as T;
   return res.json() as Promise<T>;
 }
 

@@ -1,6 +1,6 @@
 import asyncio
 
-from fastapi import APIRouter, Depends, File, Form, HTTPException, UploadFile
+from fastapi import APIRouter, Depends, File, Form, HTTPException, Response, UploadFile
 
 from app.core.security import CurrentUser, require_roles
 from app.schemas.course_management import (
@@ -11,6 +11,7 @@ from app.schemas.course_management import (
     LessonUpdateIn,
     ModuleCreateIn,
     ModuleUpdateIn,
+    ReorderIn,
 )
 from app.services import course_management as svc
 from app.services.course_management_rules import MAX_PDF_BYTES
@@ -65,6 +66,30 @@ async def update_module(course_id: str, module_id: str, body: ModuleUpdateIn,
     )
 
 
+@router.put("/{course_id}/modules/order")
+async def reorder_modules(course_id: str, body: ReorderIn, user: CurrentUser = staff):
+    await asyncio.to_thread(svc.reorder_modules, user.id, user.roles, course_id, body.ids)
+    return {"ok": True}
+
+
+@router.delete("/{course_id}/modules/{module_id}", status_code=204)
+async def delete_module(course_id: str, module_id: str, user: CurrentUser = staff):
+    await asyncio.to_thread(svc.delete_module, user.id, user.roles, course_id, module_id)
+    return Response(status_code=204)
+
+
+@router.put("/{course_id}/modules/{module_id}/lessons/order")
+async def reorder_lessons(course_id: str, module_id: str, body: ReorderIn, user: CurrentUser = staff):
+    await asyncio.to_thread(svc.reorder_lessons, user.id, user.roles, course_id, module_id, body.ids)
+    return {"ok": True}
+
+
+@router.delete("/{course_id}/modules/{module_id}/lessons/{lesson_id}", status_code=204)
+async def delete_lesson(course_id: str, module_id: str, lesson_id: str, user: CurrentUser = staff):
+    await asyncio.to_thread(svc.delete_lesson, user.id, user.roles, course_id, module_id, lesson_id)
+    return Response(status_code=204)
+
+
 @router.post("/{course_id}/modules/{module_id}/lessons", status_code=201)
 async def add_lesson(course_id: str, module_id: str, body: LessonCreateIn,
                      user: CurrentUser = staff):
@@ -101,6 +126,16 @@ async def upload_material(
 @router.post("/{course_id}/publish")
 async def publish_course(course_id: str, user: CurrentUser = Depends(require_roles("admin"))):
     return await asyncio.to_thread(svc.publish_course, user.id, course_id)
+
+
+@router.post("/{course_id}/archive")
+async def archive_course(course_id: str, user: CurrentUser = Depends(require_roles("admin"))):
+    return await asyncio.to_thread(svc.set_course_archived, user.id, course_id, True)
+
+
+@router.post("/{course_id}/restore")
+async def restore_course(course_id: str, user: CurrentUser = Depends(require_roles("admin"))):
+    return await asyncio.to_thread(svc.set_course_archived, user.id, course_id, False)
 
 
 @router.post("/{course_id}/materials/{material_id}/approve-and-ingest")

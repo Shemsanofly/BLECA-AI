@@ -12,6 +12,9 @@
 **/venv/
 **/dist/
 **/build/
+**/test-results/
+**/playwright-report/
+**/*.tsbuildinfo
 
 # Local agent progress and editor/OS files
 .superpowers/

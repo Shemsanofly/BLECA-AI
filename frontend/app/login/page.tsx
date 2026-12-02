@@ -2,6 +2,7 @@
 import { useState } from "react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
+import { safeNext } from "@/lib/redirect";
 import { sb } from "@/lib/supabase";
 import { useT } from "@/lib/i18n";
 import { AuthShell } from "@/components/auth-shell";
@@ -20,7 +21,10 @@ export default function Login() {
     e.preventDefault();
     setBusy(true); setErr("");
     const { error } = await sb().auth.signInWithPassword({ email, password });
-    if (error) { setErr(error.message); setBusy(false); } else router.push("/dashboard");
+    if (error) { setErr(error.message); setBusy(false); return; }
+    // Return to the page the visitor was sent here from, if any.
+    router.replace(safeNext(new URLSearchParams(window.location.search).get("next")));
+    router.refresh();
   }
 
   return (

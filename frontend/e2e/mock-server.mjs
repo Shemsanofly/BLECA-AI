@@ -1,0 +1,217 @@
+// Stand-in for Supabase Auth and the BLECA API, used by the Playwright tests.
+// One in-memory dataset; POST /__reset restores it between tests.
+import http from "node:http";
+
+const PORT = Number(process.env.MOCK_PORT || 54321);
+const PASSWORD = "password123";
+
+const USERS = {
+  "learner@example.org": { id: "11111111-1111-4111-8111-111111111111", token: "learner-token", name: "Amina Juma", roles: ["learner"] },
+  "admin@example.org": { id: "22222222-2222-4222-8222-222222222222", token: "admin-token", name: "Admin User", roles: ["admin"] },
+};
+const byToken = (token) => Object.entries(USERS).find(([, u]) => u.token === token || `${u.token}-refresh` === token);
+
+let db;
+function reset() {
+  db = {
+    courses: [
+      { id: "c1", title: "Python for Beginners", description: "Programming fundamentals with Python.", level: "beginner", status: "published" },
+      { id: "c2", title: "Web Development Basics", description: "Build your first website.", level: "beginner", status: "published" },
+    ],
+    enrolled: new Set(["c1"]),
+    modules: { c1: [
+      { id: "m1", title: "Getting started", position: 1, lessons: [
+        { id: "l1", title: "What is Python?", content: "Python is a **programming language**.", position: 1 },
+        { id: "l2", title: "Variables", content: "A variable stores a value:\n\n```python\nage = 21\n```", position: 2 }] },
+      { id: "m2", title: "Core concepts", position: 2, lessons: [{ id: "l3", title: "Loops", content: "Loops repeat work.", position: 1 }] },
+    ], c2: [{ id: "m9", title: "HTML", position: 1, lessons: [{ id: "l9", title: "Tags", content: "Tags mark up text.", position: 1 }] }] },
+    completed: new Set(["l1"]),
+    bestScore: null,
+    conversations: [],
+    people: [
+      { id: USERS["learner@example.org"].id, full_name: "Amina Juma", email: "learner@example.org", roles: ["learner"] },
+      { id: USERS["admin@example.org"].id, full_name: "Admin User", email: "admin@example.org", roles: ["admin"] },
+      { id: "33333333-3333-4333-8333-333333333333", full_name: "Baraka Mushi", email: "baraka@example.org", roles: ["learner"] },
+    ],
+    adminCourse: {
+      id: "ac1", title: "Data Basics", description: "Draft course", level: "beginner", language: "en", status: "draft", created_by: null,
+      modules: [
+        { id: "am1", title: "Spreadsheets", position: 1, lessons: [
+          { id: "al1", title: "Cells and rows", content: "A cell holds one value.", position: 1, completed_at: null },
+          { id: "al2", title: "Formulas", content: "Formulas start with =.", position: 2, completed_at: null }] },
+        { id: "am2", title: "Charts", position: 2, lessons: [] },
+      ],
+      learning_materials: [],
+    },
+  };
+}
+reset();
+
+const sources = [{ chunk_id: "k1", material_id: "f1", material_title: "Python handbook", course_id: "c1", course_title: "Python for Beginners", page_number: 4, excerpt: "A variable is a name that refers to a value." }];
+
+function session(email) {
+  const u = USERS[email];
+  return {
+    access_token: u.token, refresh_token: `${u.token}-refresh`, token_type: "bearer", expires_in: 3600,
+    expires_at: Math.floor(Date.now() / 1000) + 3600, user: authUser(email),
+  };
+}
+const authUser = (email) => ({ id: USERS[email].id, aud: "authenticated", role: "authenticated", email,
+  app_metadata: { provider: "email" }, user_metadata: { full_name: USERS[email].name }, created_at: "2026-01-01T00:00:00Z" });
+
+function learnerCourse(id) {
+  const course = db.courses.find((c) => c.id === id);
+  const modules = (db.modules[id] || []).map((m) => ({ ...m, lessons: m.lessons.map((l) => ({ ...l, completed_at: db.completed.has(l.id) ? "2026-12-01T00:00:00Z" : null })) }));
+  const lessons = modules.flatMap((m) => m.lessons);
+  const passed = db.bestScore !== null && db.bestScore >= 70;
+  return { ...course, language: "en", modules, completed_at: null,
+    enrollment_status: passed && lessons.every((l) => l.completed_at) ? "completed" : "active",
+    assessment: id === "c1" ? { title: "Python basics quiz", pass_mark: 70, best_score: db.bestScore, passed } : null };
+}
+
+async function readBody(req) {
+  let raw = "";
+  for await (const chunk of req) raw += chunk;
+  if (!raw) return {};
+  try { return JSON.parse(raw); } catch { return Object.fromEntries(new URLSearchParams(raw)); }
+}
+
+const server = http.createServer(async (req, res) => {
+  res.setHeader("Access-Control-Allow-Origin", req.headers.origin || "*");
+  res.setHeader("Access-Control-Allow-Credentials", "true");
+  res.setHeader("Access-Control-Allow-Headers", req.headers["access-control-request-headers"] || "*");
+  res.setHeader("Access-Control-Allow-Methods", "GET,POST,PUT,PATCH,DELETE,OPTIONS");
+  if (req.method === "OPTIONS") { res.writeHead(204); return res.end(); }
+
+  const url = new URL(req.url, `http://localhost:${PORT}`);
+  const path = url.pathname;
+  const send = (status, body) => {
+    if (body === undefined) { res.writeHead(status); return res.end(); }
+    res.writeHead(status, { "Content-Type": "application/json" });
+    res.end(JSON.stringify(body));
+  };
+  const token = (req.headers.authorization || "").replace(/^Bearer\s+/i, "");
+  const account = byToken(token);
+  const body = ["POST", "PUT", "PATCH"].includes(req.method) ? await readBody(req) : {};
+
+  if (path === "/__reset") { reset(); return send(200, { ok: true }); }
+
+  // ---- Supabase Auth ----
+  if (path === "/auth/v1/token") {
+    const grant = url.searchParams.get("grant_type");
+    if (grant === "password") {
+      if (!USERS[body.email] || body.password !== PASSWORD)
+        return send(400, { code: 400, error_code: "invalid_credentials", msg: "Invalid login credentials" });
+      return send(200, session(body.email));
+    }
+    if (grant === "refresh_token") {
+      const found = byToken(body.refresh_token);
+      return found ? send(200, session(found[0])) : send(400, { code: 400, error_code: "refresh_token_not_found", msg: "Invalid Refresh Token" });
+    }
+  }
+  if (path === "/auth/v1/user") {
+    if (!account) return send(401, { code: 401, error_code: "bad_jwt", msg: "invalid JWT" });
+    return send(200, authUser(account[0]));
+  }
+  if (path === "/auth/v1/logout") return send(204);
+  if (path === "/auth/v1/recover") return send(200, {});
+  if (path === "/auth/v1/verify") return body.token_hash === "valid" ? send(200, session("learner@example.org")) : send(403, { code: 403, error_code: "otp_expired", msg: "Token has expired or is invalid" });
+
+  // ---- API ----
+  if (!path.startsWith("/api/v1/")) return send(404, { detail: "Not found" });
+  if (!account) return send(401, { detail: "Missing bearer token" });
+  const [email, user] = account;
+  const isAdmin = user.roles.includes("admin");
+  const p = path.slice("/api/v1".length);
+  let m;
+
+  if (p === "/me") return send(200, { id: user.id, email, roles: user.roles, full_name: user.name, preferred_language: "en" });
+  if (p === "/learner/profile") {
+    const courses = [...db.enrolled].map((id) => {
+      const c = learnerCourse(id); const lessons = c.modules.flatMap((x) => x.lessons);
+      return { id, title: c.title, status: c.enrollment_status, lesson_count: lessons.length, completed_lessons: lessons.filter((l) => l.completed_at).length };
+    });
+    return send(200, { profile: { interests: ["web"], goals: "Get a job" }, assessment_done: true, has_roadmap: true, courses });
+  }
+  if (p === "/courses" && req.method === "GET")
+    return send(200, db.courses.filter((c) => c.status === "published").map((c) => ({ ...c, enrolled: db.enrolled.has(c.id) })));
+  if ((m = p.match(/^\/courses\/(\w+)\/enroll$/))) { db.enrolled.add(m[1]); return send(200, { ok: true }); }
+  if ((m = p.match(/^\/courses\/(\w+)\/lessons\/(\w+)\/complete$/))) { db.completed.add(m[2]); return send(200, { ok: true }); }
+  if ((m = p.match(/^\/courses\/(\w+)$/))) return db.enrolled.has(m[1]) ? send(200, learnerCourse(m[1])) : send(403, { detail: "Enrol in this course first." });
+  if (p === "/roadmap/current") return send(200, { roadmap: { id: "r1", version: 1, rationale: "Start with Python, then build websites.", roadmap_items: db.courses.map((c, i) => ({ position: i + 1, reason: "Builds your foundation.", status: "pending", courses: { id: c.id, title: c.title, level: c.level } })) } });
+  if (p === "/assessments/courses/c1/start") return send(200, { attempt_id: "att1", title: "Python basics quiz", questions: [
+    { id: "q1", type: "mcq", prompt: "Which line creates a variable?", points: 1, options: [{ id: "a", text: "age = 21" }, { id: "b", text: "int age;" }] }] });
+  if (p === "/assessments/attempts/att1/submit") {
+    const score = body.answers?.q1 === "a" ? 100 : 0;
+    db.bestScore = Math.max(db.bestScore ?? 0, score);
+    return send(200, { score, passed: score >= 70, course_completed: false, pass_mark: 70, skills: [], feedback: score ? "Well done." : "Review variables.", strengths: [], gaps: [], short_answers_pending: false });
+  }
+  if (p === "/ai/tutor") {
+    let conv = db.conversations.find((c) => c.id === body.conversation_id);
+    if (!conv) { conv = { id: `cv${db.conversations.length + 1}`, course_id: body.course_id, created_at: new Date().toISOString(), messages: [] }; db.conversations.unshift(conv); }
+    const reply = { answer: "A **variable** names a value, like `age = 21`.", grounded: true, source_chunk_ids: ["k1"], sources, practice_exercise: "Create a variable called `city`.", conversation_id: conv.id };
+    conv.messages.push({ id: `${conv.id}-${conv.messages.length}`, role: "user", content: body.question, grounded: false, sources: [], practice_exercise: null, created_at: new Date().toISOString() },
+      { id: `${conv.id}-${conv.messages.length + 1}`, role: "assistant", content: reply.answer, grounded: true, sources, practice_exercise: reply.practice_exercise, created_at: new Date().toISOString() });
+    return send(200, reply);
+  }
+  if (p === "/tutor/conversations") return send(200, db.conversations.map((c) => ({ id: c.id, course_id: c.course_id, course_title: null, title: c.messages[0]?.content || "", created_at: c.created_at, last_message_at: c.created_at })));
+  if ((m = p.match(/^\/tutor\/conversations\/(\w+)$/))) {
+    const conv = db.conversations.find((c) => c.id === m[1]);
+    if (!conv) return send(404, { detail: "Conversation not found." });
+    if (req.method === "DELETE") { db.conversations = db.conversations.filter((c) => c !== conv); return send(204); }
+    return send(200, { id: conv.id, course_id: conv.course_id, course_title: null, messages: conv.messages });
+  }
+
+  // ---- Admin ----
+  if (p.startsWith("/admin/") && !isAdmin) return send(403, { detail: "Insufficient permissions" });
+  if (p === "/admin/users") {
+    const q = (url.searchParams.get("q") || "").toLowerCase();
+    return send(200, db.people.filter((u) => u.email.includes(q) || u.full_name.toLowerCase().includes(q)));
+  }
+  if (p === "/admin/roles") {
+    const person = db.people.find((u) => u.id === body.user_id);
+    if (!person) return send(404, { detail: "User not found." });
+    if (!person.roles.includes(body.role)) person.roles.push(body.role);
+    return send(201, person);
+  }
+  if ((m = p.match(/^\/admin\/users\/([\w-]+)\/roles\/(\w+)$/))) {
+    const person = db.people.find((u) => u.id === m[1]);
+    if (person.id === user.id && m[2] === "admin") return send(409, { detail: "You cannot remove your own admin role." });
+    person.roles = person.roles.filter((r) => r !== m[2]);
+    return send(200, person);
+  }
+  const ac = db.adminCourse;
+  if (p === "/admin/courses") return send(200, [ac]);
+  if (p === "/admin/courses/ac1") {
+    if (req.method === "PATCH") Object.assign(ac, body);
+    return send(200, ac);
+  }
+  if (p === "/admin/courses/ac1/assessment") return send(200, null);
+  if (p === "/admin/courses/ac1/modules/order") {
+    ac.modules = body.ids.map((id, i) => ({ ...ac.modules.find((x) => x.id === id), position: i + 1 }));
+    return send(200, { ok: true });
+  }
+  if ((m = p.match(/^\/admin\/courses\/ac1\/modules\/(\w+)\/lessons\/order$/))) {
+    const mod = ac.modules.find((x) => x.id === m[1]);
+    mod.lessons = body.ids.map((id, i) => ({ ...mod.lessons.find((x) => x.id === id), position: i + 1 }));
+    return send(200, { ok: true });
+  }
+  if ((m = p.match(/^\/admin\/courses\/ac1\/modules\/(\w+)\/lessons\/(\w+)$/))) {
+    const mod = ac.modules.find((x) => x.id === m[1]);
+    if (req.method === "DELETE") { mod.lessons = mod.lessons.filter((l) => l.id !== m[2]); return send(204); }
+    Object.assign(mod.lessons.find((l) => l.id === m[2]), body);
+    return send(200, { ok: true });
+  }
+  if ((m = p.match(/^\/admin\/courses\/ac1\/modules\/(\w+)$/))) {
+    if (req.method === "DELETE") { ac.modules = ac.modules.filter((x) => x.id !== m[1]); return send(204); }
+    Object.assign(ac.modules.find((x) => x.id === m[1]), body);
+    return send(200, { ok: true });
+  }
+  if ((m = p.match(/^\/admin\/courses\/ac1\/(publish|archive|restore)$/))) {
+    ac.status = { publish: "published", archive: "archived", restore: "draft" }[m[1]];
+    return send(200, { id: ac.id, status: ac.status });
+  }
+  return send(404, { detail: `No mock for ${req.method} ${p}` });
+});
+
+server.listen(PORT, () => console.log(`mock server on ${PORT}`));

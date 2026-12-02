@@ -22,7 +22,7 @@ export default function AppLayout({ children }: { children: React.ReactNode }) {
   const load = useCallback(async () => {
     setErr(""); setRetrying(true);
     const { data } = await sb().auth.getSession();
-    if (!data.session) return router.replace("/login");
+    if (!data.session) return router.replace(`/login?next=${encodeURIComponent(window.location.pathname + window.location.search)}`);
     try {
       const m = await api<Me>("/me");
       setMe(m);
@@ -31,7 +31,8 @@ export default function AppLayout({ children }: { children: React.ReactNode }) {
     } catch (e: any) { setErr(e.message || t("serverUnreachable")); }
     finally { setRetrying(false); }
   }, [router, setLang, t]);
-  useEffect(() => { load(); /* eslint-disable-next-line react-hooks/exhaustive-deps */ }, []);
+  // Load once on mount; load() itself changes when the language does.
+  useEffect(() => { load(); }, []); // eslint-disable-line react-hooks/exhaustive-deps
 
   if (err) return (
     <main className="mx-auto flex min-h-screen max-w-md flex-col items-center justify-center gap-3 p-6 text-center">
@@ -58,7 +59,7 @@ export default function AppLayout({ children }: { children: React.ReactNode }) {
   ];
   const isActive = (href: string) => path === href || path.startsWith(`${href}/`);
 
-  async function signOut() { await sb().auth.signOut(); router.replace("/login"); }
+  async function signOut() { await sb().auth.signOut(); router.replace("/login"); router.refresh(); }
 
   return (
     <MeContext.Provider value={me}>
