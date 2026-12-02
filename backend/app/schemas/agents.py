@@ -1,3 +1,5 @@
+from datetime import datetime
+
 from pydantic import BaseModel, Field
 
 
@@ -48,12 +50,50 @@ class TutorLLMOut(BaseModel):
     practice_exercise: str        # empty string if none
 
 
+class TutorSource(BaseModel):
+    """An approved-material excerpt the tutor cited, shown to the learner."""
+    chunk_id: str
+    material_id: str
+    material_title: str
+    course_id: str | None = None
+    course_title: str | None = None
+    page_number: int | None = None
+    excerpt: str
+
+
 class TutorOutput(BaseModel):
     answer: str
     grounded: bool
     source_chunk_ids: list[str]
+    sources: list[TutorSource] = []
     practice_exercise: str | None = None
     conversation_id: str | None = None
+
+
+class TutorConversationSummary(BaseModel):
+    id: str
+    course_id: str | None = None
+    course_title: str | None = None
+    title: str
+    created_at: datetime
+    last_message_at: datetime | None = None
+
+
+class TutorMessageOut(BaseModel):
+    id: str
+    role: str
+    content: str
+    grounded: bool = False
+    sources: list[TutorSource] = []
+    practice_exercise: str | None = None
+    created_at: datetime
+
+
+class TutorConversationDetail(BaseModel):
+    id: str
+    course_id: str | None = None
+    course_title: str | None = None
+    messages: list[TutorMessageOut]
 
 
 # ---- Assessment ----

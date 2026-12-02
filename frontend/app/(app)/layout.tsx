@@ -1,71 +1,100 @@
 "use client";
-import { useEffect, useState } from "react";
+import { useCallback, useEffect, useState } from "react";
 import Link from "next/link";
 import { usePathname, useRouter } from "next/navigation";
 import { sb } from "@/lib/supabase";
 import { api } from "@/lib/api";
 import { MeContext } from "@/lib/me";
-import { useT } from "@/lib/i18n";
+import { hasSavedLang, useT } from "@/lib/i18n";
 import type { Me } from "@/lib/types";
-import { Button } from "@/components/ui";
+import { BookIcon, ChatIcon, HomeIcon, LogOutIcon, Logo, MapIcon, ShieldIcon } from "@/components/icons";
+import { LanguageToggle } from "@/components/language-toggle";
+import { Button, PageSkeleton, Skeleton } from "@/components/ui";
 
 export default function AppLayout({ children }: { children: React.ReactNode }) {
   const router = useRouter();
   const path = usePathname();
-  const { t, lang, setLang } = useT();
+  const { t, setLang } = useT();
   const [me, setMe] = useState<Me | null>(null);
   const [err, setErr] = useState("");
+  const [retrying, setRetrying] = useState(false);
 
-  async function load() {
-    setErr("");
+  const load = useCallback(async () => {
+    setErr(""); setRetrying(true);
     const { data } = await sb().auth.getSession();
     if (!data.session) return router.replace("/login");
-    try { setMe(await api<Me>("/me")); }
-    catch (e: any) { setErr(e.message || "Could not reach the server."); }
-  }
-  useEffect(() => { load(); /* eslint-disable-next-line */ }, []);
+    try {
+      const m = await api<Me>("/me");
+      setMe(m);
+      // Respect the learner's saved preference until they pick a language on this device.
+      if (!hasSavedLang() && (m.preferred_language === "en" || m.preferred_language === "sw")) setLang(m.preferred_language);
+    } catch (e: any) { setErr(e.message || t("serverUnreachable")); }
+    finally { setRetrying(false); }
+  }, [router, setLang, t]);
+  useEffect(() => { load(); /* eslint-disable-next-line react-hooks/exhaustive-deps */ }, []);
 
   if (err) return (
     <main className="mx-auto flex min-h-screen max-w-md flex-col items-center justify-center gap-3 p-6 text-center">
-      <p className="text-sm text-slate-600">{err}</p>
-      <p className="text-xs text-slate-500">The server may be waking up. Try again in a few seconds.</p>
-      <Button onClick={load}>Retry</Button>
+      <Logo className="mb-2" />
+      <p className="text-sm font-medium text-slate-800">{err}</p>
+      <p className="text-sm text-slate-500">{t("serverWaking")}</p>
+      <Button onClick={load} loading={retrying}>{t("retry")}</Button>
     </main>
   );
-  if (!me) return <main className="p-6 text-center text-sm text-slate-500">{t("loading")}</main>;
+  if (!me) return (
+    <div className="mx-auto max-w-5xl px-4 py-4">
+      <div className="mb-6 flex items-center justify-between"><Logo /><Skeleton className="h-8 w-24" /></div>
+      <PageSkeleton />
+    </div>
+  );
 
   const isStaff = me.roles.includes("admin") || me.roles.includes("instructor");
   const nav = [
-    { href: "/dashboard", label: t("home") },
-    { href: "/courses", label: t("courses") },
-    { href: "/roadmap", label: t("roadmap") },
-    { href: "/tutor", label: t("tutor") },
-    ...(isStaff ? [{ href: "/admin", label: t("admin") }] : []),
+    { href: "/dashboard", label: t("home"), icon: HomeIcon },
+    { href: "/courses", label: t("courses"), icon: BookIcon },
+    { href: "/roadmap", label: t("roadmap"), icon: MapIcon },
+    { href: "/tutor", label: t("tutor"), icon: ChatIcon },
+    ...(isStaff ? [{ href: "/admin", label: t("admin"), icon: ShieldIcon }] : []),
   ];
+  const isActive = (href: string) => path === href || path.startsWith(`${href}/`);
+
+  async function signOut() { await sb().auth.signOut(); router.replace("/login"); }
 
   return (
     <MeContext.Provider value={me}>
-      <div className="mx-auto flex min-h-screen max-w-3xl flex-col">
-        <header className="flex items-center justify-between px-4 py-3">
-          <span className="font-bold text-brand-700">BLECA AI</span>
-          <div className="flex items-center gap-2">
-            <button className="rounded-lg border px-2 py-1 text-xs" onClick={() => setLang(lang === "en" ? "sw" : "en")}>
-              {lang === "en" ? "Kiswahili" : "English"}
-            </button>
-            <Button variant="ghost" className="!min-h-0 !py-1 text-xs" onClick={async () => { await sb().auth.signOut(); router.replace("/login"); }}>
-              {t("signOut")}
-            </Button>
+      <div className="flex min-h-screen flex-col">
+        <header className="sticky top-0 z-30 border-b border-slate-200/70 bg-white/85 backdrop-blur">
+          <div className="mx-auto flex max-w-5xl items-center justify-between gap-4 px-4 py-2.5">
+            <Link href="/dashboard" aria-label="BLECA AI"><Logo /></Link>
+            <nav aria-label={t("menu")} className="hidden items-center gap-1 md:flex">
+              {nav.map((n) => (
+                <Link key={n.href} href={n.href} aria-current={isActive(n.href) ? "page" : undefined}
+                  className={`inline-flex items-center gap-2 rounded-lg px-3 py-2 text-sm font-medium transition-colors ${isActive(n.href) ? "bg-brand-50 text-brand-700" : "text-slate-600 hover:bg-slate-100 hover:text-slate-900"}`}>
+                  <n.icon size={18} />{n.label}
+                </Link>
+              ))}
+            </nav>
+            <div className="flex items-center gap-2">
+              <LanguageToggle />
+              <Button variant="ghost" size="sm" onClick={signOut} aria-label={t("signOut")} title={t("signOut")}>
+                <LogOutIcon size={18} /><span className="hidden sm:inline">{t("signOut")}</span>
+              </Button>
+            </div>
           </div>
         </header>
-        <main className="flex-1 space-y-4 px-4 pb-24">{children}</main>
-        <nav className="fixed inset-x-0 bottom-0 border-t bg-white">
-          <div className="mx-auto flex max-w-3xl justify-around">
-            {nav.map((n) => (
-              <Link key={n.href} href={n.href}
-                className={`flex-1 py-3 text-center text-xs font-medium ${path.startsWith(n.href) ? "text-brand-700" : "text-slate-500"}`}>
-                {n.label}
-              </Link>
-            ))}
+        <main className="mx-auto w-full max-w-5xl flex-1 space-y-5 px-4 pb-28 pt-5 md:pb-12">{children}</main>
+        <nav aria-label={t("menu")} className="pb-safe fixed inset-x-0 bottom-0 z-30 border-t border-slate-200 bg-white/95 backdrop-blur md:hidden">
+          <div className="mx-auto flex max-w-3xl">
+            {nav.map((n) => {
+              const active = isActive(n.href);
+              return (
+                <Link key={n.href} href={n.href} aria-current={active ? "page" : undefined}
+                  className={`flex flex-1 flex-col items-center gap-0.5 py-2 text-[11px] font-medium ${active ? "text-brand-700" : "text-slate-500"}`}>
+                  <span className={`flex h-7 w-12 items-center justify-center rounded-full transition-colors ${active ? "bg-brand-100" : ""}`}><n.icon size={20} /></span>
+                  <span className="max-w-full truncate px-1">{n.label}</span>
+                </Link>
+              );
+            })}
           </div>
         </nav>
       </div>

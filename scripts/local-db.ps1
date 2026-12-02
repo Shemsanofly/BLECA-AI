@@ -38,7 +38,7 @@ $migrationNames = @("001_schema.sql", "002_ai_support.sql")
 if ($IncludeDemoSeed) {
     $migrationNames += "003_demo_seed.sql"
 }
-$migrationNames += @("004_pilot_security.sql", "005_course_assessments.sql")
+$migrationNames += @("004_pilot_security.sql", "005_course_assessments.sql", "006_tutor_citations.sql")
 
 foreach ($name in $migrationNames) {
     $file = Join-Path $repoRoot "sql\$name"

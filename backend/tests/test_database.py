@@ -122,3 +122,13 @@ def test_nested_forward_relation_loads_omitted_foreign_key_without_exposing_it()
     rows = db.Database(engine).table("course_skills").select("course_id,skills(name)").execute().data
 
     assert rows == [{"course_id": 2, "skills": {"name": "Databases"}}]
+
+
+def test_multi_row_insert_rejects_rows_with_different_columns():
+    engine = create_engine("sqlite+pysqlite:///:memory:")
+    database = db.Database(engine)
+    database.execute("create table notes (id text, body text)")
+    with pytest.raises(ValueError):
+        database.table("notes").insert([{"id": "a"}, {"id": "b", "body": "dropped"}])
+    database.table("notes").insert([{"id": "a", "body": None}, {"id": "b", "body": "kept"}]).execute()
+    assert database.fetch_all("select body from notes order by id") == [{"body": None}, {"body": "kept"}]

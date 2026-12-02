@@ -4,7 +4,9 @@ import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { sb } from "@/lib/supabase";
 import { useT } from "@/lib/i18n";
-import { Button, Card, ErrorText, Input, Label } from "@/components/ui";
+import { AuthShell } from "@/components/auth-shell";
+import { PasswordInput } from "@/components/password-input";
+import { Alert, Button, ErrorText, Field, Input } from "@/components/ui";
 
 export default function Signup() {
   const router = useRouter();
@@ -27,19 +29,19 @@ export default function Signup() {
   }
 
   return (
-    <main className="mx-auto flex min-h-screen max-w-md flex-col justify-center gap-4 p-4">
-      <h1 className="text-2xl font-bold text-brand-700">BLECA AI</h1>
-      <Card>
+    <AuthShell title={t("signupTitle")}
+      footer={<>{t("haveAccount")} <Link className="font-semibold text-brand-700 hover:underline" href="/login">{t("login")}</Link></>}>
+      {info ? <Alert tone="success">{info}</Alert> : (
         <form onSubmit={submit} className="space-y-4">
-          <div><Label>{t("fullName")}</Label><Input required value={name} onChange={(e) => setName(e.target.value)} /></div>
-          <div><Label>{t("email")}</Label><Input type="email" required value={email} onChange={(e) => setEmail(e.target.value)} /></div>
-          <div><Label>{t("password")}</Label><Input type="password" minLength={8} required value={password} onChange={(e) => setPassword(e.target.value)} /></div>
+          <Field label={t("fullName")}><Input autoComplete="name" required value={name} onChange={(e) => setName(e.target.value)} /></Field>
+          <Field label={t("email")}><Input type="email" autoComplete="email" required value={email} onChange={(e) => setEmail(e.target.value)} /></Field>
+          <Field label={t("password")} hint={t("passwordHint")}>
+            <PasswordInput autoComplete="new-password" minLength={8} required value={password} onChange={(e) => setPassword(e.target.value)} />
+          </Field>
           <ErrorText msg={err} />
-          {info && <p className="rounded-lg bg-brand-50 p-3 text-sm text-brand-700">{info}</p>}
-          <Button className="w-full" disabled={busy}>{t("signup")}</Button>
+          <Button className="w-full" loading={busy}>{t("signup")}</Button>
         </form>
-      </Card>
-      <p className="text-center text-sm"><Link className="font-medium text-brand-700" href="/login">{t("login")}</Link></p>
-    </main>
+      )}
+    </AuthShell>
   );
 }

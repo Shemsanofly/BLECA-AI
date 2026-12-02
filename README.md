@@ -11,12 +11,16 @@ an AI tutor. See [DEPLOY.md](DEPLOY.md) to get running and
 - Read course lessons and track lesson completion.
 - Take instructor-authored course quizzes. Course completion is recorded after
   all lessons are complete and the learner meets the quiz pass mark.
-- Ask the AI tutor questions grounded in approved course materials.
+- Ask the AI tutor questions grounded in approved course materials. Answers list
+  the cited material, page and excerpt, and past conversations can be reopened
+  or deleted.
+- Lessons and tutor replies support Markdown formatting.
+- Reset a forgotten password by email.
 
 ## Staff features
 
-- Instructors and admins can author draft courses, modules, lessons, course
-  quizzes, and upload course PDFs.
+- Instructors and admins can author draft courses, modules, lessons (with a
+  Markdown preview), course quizzes, and upload course PDFs.
 - Admins can publish courses and manage user roles.
 
 ## Local setup

@@ -1,10 +1,10 @@
 "use client";
-import { useState } from "react";
-import Link from "next/link";
+import { useCallback, useState } from "react";
 import { post } from "@/lib/api";
 import { useMe } from "@/lib/me";
 import { useT } from "@/lib/i18n";
-import { Button, Card, ErrorText, Input, Label, Select } from "@/components/ui";
+import { BookIcon, ChevronRightIcon, UserIcon } from "@/components/icons";
+import { Button, ButtonLink, Card, ErrorText, Field, Input, PageHeader, Select, Toast } from "@/components/ui";
 
 export default function Admin() {
   const me = useMe();
@@ -13,39 +13,49 @@ export default function Admin() {
   const [role, setRole] = useState("mentor");
   const [msg, setMsg] = useState("");
   const [err, setErr] = useState("");
+  const [busy, setBusy] = useState(false);
   const isAdmin = me.roles.includes("admin");
+  const clearMsg = useCallback(() => setMsg(""), []);
 
-  async function run(fn: () => Promise<string>) {
-    setMsg(""); setErr("");
-    try { setMsg(await fn()); } catch (e: any) { setErr(e.message); }
+  async function assign(e: React.FormEvent) {
+    e.preventDefault();
+    setMsg(""); setErr(""); setBusy(true);
+    try { await post("/admin/roles", { user_id: userId.trim(), role }); setMsg(t("roleAssigned")); setUserId(""); }
+    catch (e: any) { setErr(e.message || t("somethingWrong")); }
+    setBusy(false);
   }
 
   return (
     <>
-      <h1 className="text-lg font-semibold">{t("admin")}</h1>
-      <Card>
-        <h2 className="text-sm font-semibold">{t("courseManagement")}</h2>
-        <p className="mt-1 text-xs text-slate-600">{t("courseManagementIntro")}</p>
-        <Link className="mt-3 inline-flex rounded-xl bg-brand-600 px-4 py-2.5 text-sm font-medium text-white" href="/admin/courses">
-          {t("courseManagement")}
-        </Link>
-      </Card>
-      {isAdmin && (
-        <Card className="space-y-3">
-          <h2 className="text-sm font-semibold">{t("assignRole")}</h2>
-          <div><Label>{t("userId")}</Label><Input value={userId} onChange={(e) => setUserId(e.target.value)} /></div>
-          <div><Label>{t("role")}</Label>
-            <Select value={role} onChange={(e) => setRole(e.target.value)}>
-              <option value="mentor">{t("roleMentor")}</option>
-              <option value="instructor">{t("roleInstructor")}</option>
-              <option value="learner">{t("roleLearner")}</option>
-              <option value="admin">{t("roleAdmin")}</option>
-            </Select></div>
-          <Button disabled={!userId} onClick={() => run(async () => { await post("/admin/roles", { user_id: userId, role }); return t("roleAssigned"); })}>{t("assignRole")}</Button>
+      <PageHeader title={t("admin")} />
+      <div className="grid gap-4 md:grid-cols-2">
+        <Card className="flex flex-col">
+          <span className="mb-3 flex h-10 w-10 items-center justify-center rounded-xl bg-brand-50 text-brand-700"><BookIcon /></span>
+          <h2 className="font-semibold">{t("courseManagement")}</h2>
+          <p className="mt-1 flex-1 text-sm text-slate-600">{t("courseManagementIntro")}</p>
+          <ButtonLink href="/admin/courses" className="mt-4 self-start">{t("courseManagement")}<ChevronRightIcon size={18} /></ButtonLink>
         </Card>
-      )}
-      {msg && <p className="rounded-lg bg-brand-50 p-3 text-sm text-brand-700">{msg}</p>}
-      <ErrorText msg={err} />
+        {isAdmin && (
+          <Card>
+            <span className="mb-3 flex h-10 w-10 items-center justify-center rounded-xl bg-brand-50 text-brand-700"><UserIcon /></span>
+            <h2 className="mb-3 font-semibold">{t("assignRole")}</h2>
+            <form onSubmit={assign} className="space-y-3">
+              <Field label={t("userId")}><Input required value={userId} onChange={(e) => setUserId(e.target.value)} className="font-mono text-sm" /></Field>
+              <Field label={t("role")}>
+                <Select value={role} onChange={(e) => setRole(e.target.value)}>
+                  <option value="mentor">{t("roleMentor")}</option>
+                  <option value="instructor">{t("roleInstructor")}</option>
+                  <option value="learner">{t("roleLearner")}</option>
+                  <option value="admin">{t("roleAdmin")}</option>
+                </Select>
+              </Field>
+              <ErrorText msg={err} />
+              <Button disabled={!userId.trim()} loading={busy}>{t("assignRole")}</Button>
+            </form>
+          </Card>
+        )}
+      </div>
+      <Toast msg={msg} onDone={clearMsg} />
     </>
   );
 }

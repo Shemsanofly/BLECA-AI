@@ -200,6 +200,10 @@ class TableQuery:
         return self
 
     def insert(self, values: dict[str, Any] | list[dict[str, Any]]):
+        # SQLAlchemy builds a multi-row INSERT from the first row's keys and silently
+        # ignores extra keys in later rows, so refuse rows with different columns.
+        if isinstance(values, list) and len({frozenset(row) for row in values}) > 1:
+            raise ValueError("All rows in a multi-row insert must have the same columns")
         self.operation, self.values = "insert", values
         return self
 

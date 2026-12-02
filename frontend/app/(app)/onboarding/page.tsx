@@ -1,10 +1,10 @@
 "use client";
-import { useEffect, useState } from "react";
-import Link from "next/link";
+import { useEffect, useMemo, useState } from "react";
 import { api, post, put } from "@/lib/api";
 import { useT } from "@/lib/i18n";
 import type { ProfileAnalysis, ProfileState } from "@/lib/types";
-import { Button, Card, ErrorText, Input, Label, Select, Textarea } from "@/components/ui";
+import { SparklesIcon, UserIcon } from "@/components/icons";
+import { Badge, Button, ButtonLink, Card, ErrorText, Field, Input, PageHeader, PageSkeleton, Select, Textarea } from "@/components/ui";
 
 export default function Onboarding() {
   const { t, lang } = useT();
@@ -14,6 +14,7 @@ export default function Onboarding() {
   const [level, setLevel] = useState("beginner");
   const [language, setLanguage] = useState<"en" | "sw">(lang);
   const [consent, setConsent] = useState(false);
+  const [loaded, setLoaded] = useState(false);
   const [busy, setBusy] = useState(false);
   const [err, setErr] = useState("");
   const [analysis, setAnalysis] = useState<ProfileAnalysis | null>(null);
@@ -25,54 +26,74 @@ export default function Onboarding() {
       const p = s.profile; if (!p) return;
       setInterests((p.interests || []).join(", ")); setGoals(p.goals || "");
       setEducation(p.education_level || ""); setLevel(p.current_level || "beginner");
-    }).catch(() => {});
+    }).catch(() => {}).finally(() => setLoaded(true));
   }, []);
+
+  const interestList = useMemo(() => interests.split(",").map((s) => s.trim()).filter(Boolean), [interests]);
 
   async function submit(e: React.FormEvent) {
     e.preventDefault();
     setBusy(true); setErr("");
-    const list = interests.split(",").map((s) => s.trim()).filter(Boolean);
     try {
-      await put("/learner/profile", { interests: list, goals, education_level: education, current_level: level, preferred_language: language, consent });
-      setAnalysis(await post<ProfileAnalysis>("/ai/profile-analysis", { interests: list, goals, education_level: education, self_reported_level: level }));
+      await put("/learner/profile", { interests: interestList, goals, education_level: education, current_level: level, preferred_language: language, consent });
+      setAnalysis(await post<ProfileAnalysis>("/ai/profile-analysis", { interests: interestList, goals, education_level: education, self_reported_level: level }));
+      window.scrollTo({ top: 0 });
     } catch (e: any) { setErr(e.message); }
     setBusy(false);
   }
 
   if (analysis) return (
-    <Card className="space-y-3">
-      <h1 className="text-lg font-semibold">{t("startingPoint")}</h1>
-      <p className="text-sm">{analysis.summary}</p>
-      <p className="text-sm"><b>{t("level")}:</b> {analysis.suggested_level} · <b>{t("track")}:</b> {analysis.recommended_track}</p>
-      {analysis.focus_skills.length > 0 && <p className="text-sm"><b>{t("focusSkills")}:</b> {analysis.focus_skills.join(", ")}</p>}
-      <Link href="/assessment"><Button className="w-full">{t("stepAssessment")}</Button></Link>
+    <Card className="mx-auto max-w-xl space-y-4">
+      <div className="flex items-center gap-3">
+        <span className="flex h-12 w-12 shrink-0 items-center justify-center rounded-2xl bg-brand-50 text-brand-700"><SparklesIcon size={26} /></span>
+        <h1 className="text-xl font-bold">{t("startingPoint")}</h1>
+      </div>
+      <p className="text-sm leading-relaxed text-slate-700">{analysis.summary}</p>
+      <dl className="grid grid-cols-2 gap-3 text-sm">
+        <div className="rounded-xl bg-slate-50 p-3"><dt className="text-xs text-slate-500">{t("level")}</dt><dd className="font-semibold capitalize">{analysis.suggested_level}</dd></div>
+        <div className="rounded-xl bg-slate-50 p-3"><dt className="text-xs text-slate-500">{t("track")}</dt><dd className="font-semibold">{analysis.recommended_track}</dd></div>
+      </dl>
+      {analysis.focus_skills.length > 0 && <div>
+        <p className="mb-2 text-xs font-semibold uppercase tracking-wide text-slate-500">{t("focusSkills")}</p>
+        <div className="flex flex-wrap gap-1.5">{analysis.focus_skills.map((s) => <Badge key={s} tone="green">{s}</Badge>)}</div>
+      </div>}
+      <ButtonLink href="/assessment" className="w-full">{t("stepAssessment")}</ButtonLink>
     </Card>
   );
 
+  if (!loaded) return <PageSkeleton rows={3} />;
+
   return (
-    <Card>
-      <h1 className="mb-3 text-lg font-semibold">{t("stepProfile")}</h1>
-      <form onSubmit={submit} className="space-y-4">
-        <div><Label>{t("interests")}</Label><Input required placeholder={t("interestPlaceholder")} value={interests} onChange={(e) => setInterests(e.target.value)} /></div>
-        <div><Label>{t("goals")}</Label><Textarea required rows={3} value={goals} onChange={(e) => setGoals(e.target.value)} /></div>
-        <div><Label>{t("education")}</Label><Input placeholder={t("educationPlaceholder")} value={education} onChange={(e) => setEducation(e.target.value)} /></div>
-        <div className="grid grid-cols-2 gap-3">
-          <div><Label>{t("currentLevel")}</Label>
-            <Select value={level} onChange={(e) => setLevel(e.target.value)}>
-              <option value="beginner">{t("beginner")}</option><option value="intermediate">{t("intermediate")}</option><option value="advanced">{t("advanced")}</option>
-            </Select></div>
-          <div><Label>{t("language")}</Label>
-            <Select value={language} onChange={(e) => setLanguage(e.target.value as "en" | "sw")}>
-              <option value="en">{t("english")}</option><option value="sw">{t("kiswahili")}</option>
-            </Select></div>
-        </div>
-        <label className="flex items-start gap-2 text-sm">
-          <input type="checkbox" className="mt-1" checked={consent} onChange={(e) => setConsent(e.target.checked)} />
-          <span>{t("consent")}</span>
-        </label>
-        <ErrorText msg={err} />
-        <Button className="w-full" disabled={busy || !consent}>{busy ? t("loading") : t("continue")}</Button>
-      </form>
-    </Card>
+    <div className="mx-auto max-w-xl space-y-5">
+      <PageHeader title={t("stepProfile")} subtitle={t("profileSubtitle")} />
+      <Card>
+        <form onSubmit={submit} className="space-y-4">
+          <Field label={t("interests")}>
+            <Input required placeholder={t("interestPlaceholder")} value={interests} onChange={(e) => setInterests(e.target.value)} />
+          </Field>
+          {interestList.length > 0 && <div className="-mt-2 flex flex-wrap gap-1.5">{interestList.map((x, i) => <Badge key={`${x}-${i}`} tone="green">{x}</Badge>)}</div>}
+          <Field label={t("goals")}><Textarea required rows={3} value={goals} onChange={(e) => setGoals(e.target.value)} /></Field>
+          <Field label={t("education")}><Input placeholder={t("educationPlaceholder")} value={education} onChange={(e) => setEducation(e.target.value)} /></Field>
+          <div className="grid gap-4 sm:grid-cols-2">
+            <Field label={t("currentLevel")}>
+              <Select value={level} onChange={(e) => setLevel(e.target.value)}>
+                <option value="beginner">{t("beginner")}</option><option value="intermediate">{t("intermediate")}</option><option value="advanced">{t("advanced")}</option>
+              </Select>
+            </Field>
+            <Field label={t("language")}>
+              <Select value={language} onChange={(e) => setLanguage(e.target.value as "en" | "sw")}>
+                <option value="en">{t("english")}</option><option value="sw">{t("kiswahili")}</option>
+              </Select>
+            </Field>
+          </div>
+          <label className="flex cursor-pointer items-start gap-3 rounded-xl border border-slate-200 bg-slate-50 p-3 text-sm">
+            <input type="checkbox" className="mt-0.5 h-4 w-4" checked={consent} onChange={(e) => setConsent(e.target.checked)} />
+            <span className="text-slate-700">{t("consent")}</span>
+          </label>
+          <ErrorText msg={err} />
+          <Button className="w-full" loading={busy} disabled={!consent}><UserIcon size={18} />{t("continue")}</Button>
+        </form>
+      </Card>
+    </div>
   );
 }
