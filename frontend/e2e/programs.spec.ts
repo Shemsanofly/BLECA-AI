@@ -1,0 +1,86 @@
+import { expect, logIn, test } from "./helpers";
+
+test("staff grade a written answer from the review queue", async ({ page }) => {
+  await logIn(page, "admin");
+  await expect(page).toHaveURL(/\/dashboard$/);
+  await page.goto("/admin");
+  await page.getByRole("link", { name: "Reviews" }).click();
+  await page.getByRole("link", { name: /Amina Juma/ }).click();
+  await expect(page.getByText("It repeats code many times.")).toBeVisible();
+  await expect(page.getByText("Runs a block of code repeatedly")).toBeVisible();
+  await page.getByLabel("Points (out of 3)").fill("2");
+  await page.getByLabel("Comment for the learner (optional)").fill("Good, mention repetition.");
+  await page.getByRole("button", { name: "Save grades" }).click();
+  await expect(page.getByText("Grades saved and score updated")).toBeVisible();
+  await expect(page.getByText("Score: 75%")).toBeVisible();
+  await page.getByRole("link", { name: "Back to reviews" }).click();
+  await expect(page.getByText(/Nothing to review/)).toBeVisible();
+});
+
+test("an admin assigns a mentor, the mentor logs a session, and the learner sees it", async ({ page, context }) => {
+  await logIn(page, "admin");
+  await expect(page).toHaveURL(/\/dashboard$/);
+  await page.goto("/admin/mentoring");
+  await page.getByPlaceholder("Email or name").fill("amina");
+  await page.getByRole("button", { name: /Amina Juma/ }).click();
+  await page.getByRole("button", { name: "Assign" }).click();
+  await expect(page.getByText("Mentor assigned")).toBeVisible();
+  await expect(page.getByRole("list").getByText("Amina Juma")).toBeVisible();
+
+  await context.clearCookies();
+  await logIn(page, "mentor");
+  await expect(page).toHaveURL(/\/dashboard$/);
+  await page.getByRole("link", { name: "Mentees" }).first().click();
+  await expect(page.getByRole("heading", { name: "Amina Juma" })).toBeVisible();
+  await page.getByLabel("Date and time").fill("2026-12-20T15:00");
+  await page.getByLabel("Notes (optional)").fill("Portfolio review");
+  await page.getByRole("button", { name: "Add session" }).click();
+  await expect(page.getByText("Portfolio review")).toBeVisible();
+
+  await context.clearCookies();
+  await logIn(page, "learner");
+  await expect(page).toHaveURL(/\/dashboard$/);
+  await expect(page.getByText("Neema Mentor")).toBeVisible();
+  await expect(page.getByText("Portfolio review")).toBeVisible();
+});
+
+test("a learner opens their certificate and anyone can verify it", async ({ page, context }) => {
+  await logIn(page, "learner");
+  await expect(page).toHaveURL(/\/dashboard$/);
+  await page.getByRole("link", { name: /Web Development Basics.*Issued/ }).click();
+  await expect(page.getByText("Certificate of completion")).toBeVisible();
+  await expect(page.getByText("Amina Juma")).toBeVisible();
+
+  await context.clearCookies();
+  await page.goto("/verify");
+  await page.getByLabel("Certificate code").fill("bleca-abcd-efgh-jklm-npqr");
+  await page.getByRole("button", { name: "Verify" }).click();
+  await expect(page.getByText("This certificate is genuine.")).toBeVisible();
+  await page.goto("/verify/BLECA-NOPE");
+  await expect(page.getByText(/No certificate has this code/)).toBeVisible();
+});
+
+test("an admin revokes a certificate and verification shows it", async ({ page }) => {
+  await logIn(page, "admin");
+  await expect(page).toHaveURL(/\/dashboard$/);
+  await page.goto("/admin/certificates");
+  await page.getByRole("button", { name: "Revoke" }).click();
+  await expect(page.getByText("Certificate revoked")).toBeVisible();
+  await page.goto("/verify/BLECA-ABCD-EFGH-JKLM-NPQR");
+  await expect(page.getByText(/has been revoked/)).toBeVisible();
+});
+
+test("visited pages still open offline", async ({ page, context }) => {
+  await page.goto("/login");
+  await page.evaluate(() => navigator.serviceWorker.ready);
+  await page.reload(); // now controlled by the service worker, which caches the page
+  await expect(page.getByRole("heading", { name: "Welcome back" })).toBeVisible();
+
+  await context.setOffline(true);
+  await page.reload();
+  await expect(page.getByRole("heading", { name: "Welcome back" })).toBeVisible();
+  await expect(page.getByText(/You're offline/)).toBeVisible();
+  await page.goto("/signup"); // never visited: the offline page
+  await expect(page.getByRole("heading", { name: "You're offline" })).toBeVisible();
+  await context.setOffline(false);
+});

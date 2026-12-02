@@ -14,7 +14,7 @@ Supabase remains in use for Auth and private PDF Storage:
 2. Create a private Storage bucket named `course-materials`.
 3. Keep the Supabase URL and service-role key in backend environment variables.
    The browser receives only the public anon key.
-4. Apply SQL files `001_schema.sql` through `007_admin_tools.sql` to a
+4. Apply SQL files `001_schema.sql` through `008_reviews_mentoring_certificates.sql` to a
    **fresh PostgreSQL database**, in numeric order. On Windows, run
    `scripts/local-db.ps1 -IncludeDemoSeed`; it connects with `DATABASE_URL` and
    also loads demo content. The SQL setup does not require pgvector.
@@ -35,6 +35,10 @@ Apply only the migrations you have not run yet, **before deploying the backend**
   until an instructor clicks "Approve and index" for them again.
 - `007_admin_tools.sql`: stores each user's email on sign-in so admins can find
   people by email. Existing users are searchable by name until they next sign in.
+- `008_reviews_mentoring_certificates.sql`: per-question grades and a review flag
+  on assessment attempts, who logged each mentoring session, and certificates for
+  courses already completed before certificates existed. Attempts submitted
+  earlier have no per-question grades, so they never appear in the review queue.
 
 ## 2. Backend on Render
 
@@ -105,7 +109,35 @@ The browser uses Supabase Auth only. All application data goes through FastAPI;
 keep PostgreSQL, Supabase service-role, and Gemini credentials out of browser
 configuration.
 
-## 6. Checks
+## 6. Mentoring, reviews and certificates
+
+- **Mentors:** give a person the Mentor role on the Admin page. They fill in their
+  profile (expertise and how many mentees they can take) on their Mentees page.
+  Admins then assign mentors to learners under Admin > Mentoring; suggestions are
+  ranked by how well the mentor's expertise matches the learner's interests and goals.
+  Mentor and mentee can see each other's email address.
+- **Written-answer review:** when the AI cannot grade a written placement answer, the
+  attempt appears under Admin > Reviews for admins and instructors. Saving grades
+  recalculates the score and the learner's skill levels.
+- **Certificates** are issued automatically when a learner completes a course (all
+  lessons plus the course quiz pass mark). Anyone with the code can check one at
+  `/verify`, which shows the learner's name, course and date. Admins can revoke
+  and reinstate certificates. The `certificate_rules.requires_project` setting is not
+  enforced yet, because projects are not built.
+
+## 7. Offline support and accessibility
+
+The frontend is installable (web app manifest) and registers a service worker in
+production builds (`frontend/public/sw.js`). It caches built files and recently
+visited pages so repeat visits are fast, and shows an offline page when there is no
+connection. It never caches API responses, so no personal data is stored on shared
+devices. Change `VERSION` in `sw.js` if you change its caching rules.
+
+`frontend/e2e/a11y.spec.ts` runs axe accessibility checks (WCAG 2.1 A and AA) on every
+main page, on desktop and phone sizes. Automated checks catch only part of the
+picture: also test with a keyboard and a screen reader before a pilot.
+
+## 8. Checks
 
 CI (`.github/workflows/ci.yml`) runs these on every pull request; run them locally
 before pushing:

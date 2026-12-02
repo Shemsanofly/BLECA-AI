@@ -6,8 +6,9 @@ import { sb } from "@/lib/supabase";
 import { api } from "@/lib/api";
 import { MeContext } from "@/lib/me";
 import { hasSavedLang, useT } from "@/lib/i18n";
+import { useTitle } from "@/lib/use-title";
 import type { Me } from "@/lib/types";
-import { BookIcon, ChatIcon, HomeIcon, LogOutIcon, Logo, MapIcon, ShieldIcon } from "@/components/icons";
+import { BookIcon, ChatIcon, HomeIcon, LogOutIcon, Logo, MapIcon, ShieldIcon, UserIcon } from "@/components/icons";
 import { LanguageToggle } from "@/components/language-toggle";
 import { Button, PageSkeleton, Skeleton } from "@/components/ui";
 
@@ -18,6 +19,13 @@ export default function AppLayout({ children }: { children: React.ReactNode }) {
   const [me, setMe] = useState<Me | null>(null);
   const [err, setErr] = useState("");
   const [retrying, setRetrying] = useState(false);
+  const section = ([
+    ["/dashboard", t("home")], ["/courses", t("courses")], ["/roadmap", t("roadmap")], ["/tutor", t("tutor")],
+    ["/onboarding", t("stepProfile")], ["/assessment", t("stepAssessment")], ["/mentor", t("myMentees")],
+    ["/certificates", t("certificates")], ["/admin/courses", t("courseManagement")], ["/admin/reviews", t("reviews")],
+    ["/admin/mentoring", t("mentoring")], ["/admin/certificates", t("certificates")], ["/admin", t("admin")],
+  ] as const).find(([href]) => path === href || path.startsWith(`${href}/`));
+  useTitle(section ? section[1] : null);
 
   const load = useCallback(async () => {
     setErr(""); setRetrying(true);
@@ -50,11 +58,16 @@ export default function AppLayout({ children }: { children: React.ReactNode }) {
   );
 
   const isStaff = me.roles.includes("admin") || me.roles.includes("instructor");
+  const isMentor = me.roles.includes("mentor");
+  const isLearner = me.roles.includes("learner");
   const nav = [
     { href: "/dashboard", label: t("home"), icon: HomeIcon },
-    { href: "/courses", label: t("courses"), icon: BookIcon },
-    { href: "/roadmap", label: t("roadmap"), icon: MapIcon },
-    { href: "/tutor", label: t("tutor"), icon: ChatIcon },
+    ...(isLearner ? [
+      { href: "/courses", label: t("courses"), icon: BookIcon },
+      { href: "/roadmap", label: t("roadmap"), icon: MapIcon },
+      { href: "/tutor", label: t("tutor"), icon: ChatIcon },
+    ] : []),
+    ...(isMentor ? [{ href: "/mentor", label: t("mentees"), icon: UserIcon }] : []),
     ...(isStaff ? [{ href: "/admin", label: t("admin"), icon: ShieldIcon }] : []),
   ];
   const isActive = (href: string) => path === href || path.startsWith(`${href}/`);
@@ -64,7 +77,7 @@ export default function AppLayout({ children }: { children: React.ReactNode }) {
   return (
     <MeContext.Provider value={me}>
       <div className="flex min-h-screen flex-col">
-        <header className="sticky top-0 z-30 border-b border-slate-200/70 bg-white/85 backdrop-blur">
+        <header className="sticky top-0 z-30 print:hidden border-b border-slate-200/70 bg-white/85 backdrop-blur">
           <div className="mx-auto flex max-w-5xl items-center justify-between gap-4 px-4 py-2.5">
             <Link href="/dashboard" aria-label="BLECA AI"><Logo /></Link>
             <nav aria-label={t("menu")} className="hidden items-center gap-1 md:flex">
@@ -83,8 +96,8 @@ export default function AppLayout({ children }: { children: React.ReactNode }) {
             </div>
           </div>
         </header>
-        <main className="mx-auto w-full max-w-5xl flex-1 space-y-5 px-4 pb-28 pt-5 md:pb-12">{children}</main>
-        <nav aria-label={t("menu")} className="pb-safe fixed inset-x-0 bottom-0 z-30 border-t border-slate-200 bg-white/95 backdrop-blur md:hidden">
+        <main id="main" className="mx-auto w-full max-w-5xl flex-1 space-y-5 px-4 pb-28 pt-5 md:pb-12 print:p-0">{children}</main>
+        <nav aria-label={t("menu")} className="pb-safe print:hidden fixed inset-x-0 bottom-0 z-30 border-t border-slate-200 bg-white/95 backdrop-blur md:hidden">
           <div className="mx-auto flex max-w-3xl">
             {nav.map((n) => {
               const active = isActive(n.href);

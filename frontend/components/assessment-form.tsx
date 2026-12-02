@@ -151,7 +151,7 @@ export function AssessmentForm({ courseId }: { courseId?: string }) {
         <fieldset key={q.id} className="space-y-3 rounded-2xl border border-slate-200 bg-white p-4 shadow-sm sm:p-5">
           <legend className="sr-only">{t("questionNumber").replace("{number}", String(i + 1))}</legend>
           <div className="flex items-start gap-3">
-            <span className={`flex h-7 w-7 shrink-0 items-center justify-center rounded-full text-xs font-semibold ${isAnswered(answers[q.id]) ? "bg-brand-600 text-white" : "bg-slate-100 text-slate-600"}`}>{i + 1}</span>
+            <span className={`flex h-7 w-7 shrink-0 items-center justify-center rounded-full text-xs font-semibold ${isAnswered(answers[q.id]) ? "bg-brand-700 text-white" : "bg-slate-100 text-slate-600"}`}>{i + 1}</span>
             <div className="min-w-0 flex-1">
               <p className="whitespace-pre-wrap font-medium text-slate-900">{q.prompt}</p>
               {q.type === "multi" && <p className="mt-0.5 text-xs text-slate-500">{t("multipleChoice")}</p>}

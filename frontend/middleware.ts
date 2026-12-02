@@ -2,7 +2,7 @@ import { createServerClient, type CookieOptions } from "@supabase/ssr";
 import { NextResponse, type NextRequest } from "next/server";
 
 /** Pages that need a signed-in user. */
-const PROTECTED = ["/dashboard", "/courses", "/roadmap", "/tutor", "/admin", "/onboarding", "/assessment"];
+const PROTECTED = ["/dashboard", "/courses", "/roadmap", "/tutor", "/admin", "/onboarding", "/assessment", "/mentor", "/certificates"];
 /** Pages a signed-in user has no reason to see. */
 const SIGNED_OUT_ONLY = ["/", "/login", "/signup"];
 
@@ -59,5 +59,5 @@ export async function middleware(request: NextRequest) {
 
 export const config = {
   // Skip Next.js internals and static files.
-  matcher: ["/((?!_next/static|_next/image|favicon.ico|.*\\.(?:svg|png|jpg|jpeg|gif|webp|ico|txt|xml)$).*)"],
+  matcher: ["/((?!_next/static|_next/image|favicon.ico|offline|.*\\.(?:svg|png|jpg|jpeg|gif|webp|ico|txt|xml|js|json|webmanifest)$).*)"],
 };

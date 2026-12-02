@@ -10,7 +10,7 @@ const btnBase =
   "inline-flex items-center justify-center gap-2 rounded-xl font-medium transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand-500 focus-visible:ring-offset-2 disabled:cursor-not-allowed disabled:opacity-50";
 const btnSize: Record<Size, string> = { md: "min-h-[44px] px-4 py-2.5 text-sm", sm: "min-h-[36px] px-3 py-1.5 text-xs" };
 const btnVariant: Record<Variant, string> = {
-  primary: "bg-brand-600 text-white shadow-sm hover:bg-brand-700 active:bg-brand-800",
+  primary: "bg-brand-700 text-white shadow-sm hover:bg-brand-800 active:bg-brand-900",
   outline: "border border-slate-300 bg-white text-slate-800 hover:bg-slate-50",
   ghost: "text-slate-700 hover:bg-slate-100",
   danger: "border border-red-200 bg-white text-red-700 hover:bg-red-50",

@@ -5,7 +5,7 @@ import { api, post } from "@/lib/api";
 import { useT } from "@/lib/i18n";
 import type { Course, TutorConversationDetail, TutorConversationSummary, TutorReply, TutorSource } from "@/lib/types";
 import { BookIcon, ChatIcon, ChevronDownIcon, ClipboardIcon, PlusIcon, SendIcon, SparklesIcon } from "@/components/icons";
-import { Markdown } from "@/components/markdown";
+import { Markdown } from "@/components/markdown-lazy";
 import { Badge, Button, ErrorText, Select, Skeleton, Spinner, Textarea } from "@/components/ui";
 
 interface Msg { role: "user" | "assistant"; text: string; grounded?: boolean; exercise?: string | null; sources?: TutorSource[] }
@@ -62,6 +62,7 @@ function Tutor() {
   const [err, setErr] = useState("");
   const bottom = useRef<HTMLDivElement>(null);
   const box = useRef<HTMLTextAreaElement>(null);
+  const drawer = useRef<HTMLDivElement>(null);
 
   const loadHistory = useCallback(() =>
     api<TutorConversationSummary[]>("/tutor/conversations").then(setHistory).catch(() => setHistory([])), []);
@@ -97,9 +98,21 @@ function Tutor() {
   }, [q]);
   useEffect(() => {
     if (!historyOpen) return;
-    const onKey = (e: KeyboardEvent) => { if (e.key === "Escape") setHistoryOpen(false); };
+    // Modal drawer: move focus in, keep Tab inside, close on Escape, and return focus afterwards.
+    const opener = document.activeElement as HTMLElement | null;
+    const panel = drawer.current;
+    panel?.querySelector<HTMLElement>("button")?.focus();
+    const onKey = (e: KeyboardEvent) => {
+      if (e.key === "Escape") { setHistoryOpen(false); return; }
+      if (e.key !== "Tab" || !panel) return;
+      const items = Array.from(panel.querySelectorAll<HTMLElement>("button, a[href], input, select, textarea")).filter((el) => !el.hasAttribute("disabled"));
+      if (!items.length) return;
+      const first = items[0], last = items[items.length - 1];
+      if (e.shiftKey && document.activeElement === first) { e.preventDefault(); last.focus(); }
+      else if (!e.shiftKey && document.activeElement === last) { e.preventDefault(); first.focus(); }
+    };
     window.addEventListener("keydown", onKey);
-    return () => window.removeEventListener("keydown", onKey);
+    return () => { window.removeEventListener("keydown", onKey); opener?.focus?.(); };
   }, [historyOpen]);
 
   async function ask(question: string) {
@@ -183,7 +196,7 @@ function Tutor() {
 
       {/* History drawer on small screens. */}
       {historyOpen && (
-        <div className="fixed inset-0 z-40 lg:hidden" role="dialog" aria-modal="true" aria-label={t("history")}>
+        <div ref={drawer} className="fixed inset-0 z-40 lg:hidden" role="dialog" aria-modal="true" aria-label={t("history")}>
           <div className="absolute inset-0 bg-slate-900/40" onClick={() => setHistoryOpen(false)} />
           <div className="absolute inset-y-0 left-0 flex w-[85%] max-w-xs animate-fade-in flex-col bg-white p-4 shadow-xl">
             <div className="mb-3 flex items-center justify-between">
@@ -199,7 +212,7 @@ function Tutor() {
         <div className="flex flex-wrap items-end justify-between gap-3">
           <h1 className="text-xl font-bold tracking-tight sm:text-2xl">{t("tutor")}</h1>
           <div className="flex gap-2 lg:hidden">
-            <Button variant="outline" size="sm" onClick={() => setHistoryOpen(true)}><ClipboardIcon size={16} />{t("history")}</Button>
+            <Button variant="outline" size="sm" aria-haspopup="dialog" aria-expanded={historyOpen} onClick={() => setHistoryOpen(true)}><ClipboardIcon size={16} />{t("history")}</Button>
             {msgs.length > 0 && <Button variant="outline" size="sm" onClick={newChat} aria-label={t("newChat")}><PlusIcon size={16} /></Button>}
           </div>
         </div>
@@ -232,7 +245,7 @@ function Tutor() {
             </div>
           )}
           {!loadingConv && msgs.map((m, i) => m.role === "user" ? (
-            <div key={i} className="ml-auto max-w-[85%] animate-fade-in rounded-2xl rounded-br-md bg-brand-600 px-4 py-2.5 text-sm text-white shadow-sm">
+            <div key={i} className="ml-auto max-w-[85%] animate-fade-in rounded-2xl rounded-br-md bg-brand-700 px-4 py-2.5 text-sm text-white shadow-sm">
               <p className="whitespace-pre-wrap">{m.text}</p>
             </div>
           ) : (
