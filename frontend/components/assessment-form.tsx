@@ -8,6 +8,7 @@ import type { AssessmentResult, Question } from "@/lib/types";
 import { ArrowLeftIcon, ClipboardIcon, TrophyIcon } from "./icons";
 import { Alert, Badge, Button, ButtonLink, Card, ErrorText, PageHeader, ProgressBar, Textarea } from "./ui";
 import { Confetti, useCountUp } from "./celebrate";
+import { useConfirm } from "@/components/confirm";
 
 type Answers = Record<string, string | string[]>;
 
@@ -29,6 +30,7 @@ function ScoreRing({ score, passed }: { score: number; passed?: boolean | null }
 
 export function AssessmentForm({ courseId }: { courseId?: string }) {
   const { t } = useT();
+  const confirm = useConfirm();
   const [attempt, setAttempt] = useState<{ attempt_id: string; title: string; questions: Question[] } | null>(null);
   const [answers, setAnswers] = useState<Answers>({});
   const [result, setResult] = useState<AssessmentResult | null>(null);
@@ -50,7 +52,7 @@ export function AssessmentForm({ courseId }: { courseId?: string }) {
     e.preventDefault();
     if (!attempt) return;
     const unanswered = attempt.questions.filter((q) => !isAnswered(answers[q.id])).length;
-    if (unanswered > 0 && !window.confirm(t("unansweredConfirm").replace("{count}", String(unanswered)))) return;
+    if (unanswered > 0 && !(await confirm({ title: t("unansweredConfirm").replace("{count}", String(unanswered)), confirmLabel: t("submit") }))) return;
     setBusy(true); setErr("");
     try {
       setResult(await post<AssessmentResult>(`/assessments/attempts/${attempt.attempt_id}/submit`, { answers }));
@@ -152,7 +154,7 @@ export function AssessmentForm({ courseId }: { courseId?: string }) {
         <ProgressBar value={answeredCount} max={total} label={t("progress")} />
       </div>
       {attempt.questions.map((q, i) => (
-        <fieldset key={q.id} className="space-y-3 rounded-2xl border border-slate-200 bg-white p-4 shadow-sm sm:p-5">
+        <fieldset key={q.id} className="space-y-3 rounded-xl border border-slate-200 bg-white p-4 shadow-card sm:p-5">
           <legend className="sr-only">{t("questionNumber").replace("{number}", String(i + 1))}</legend>
           <div className="flex items-start gap-3">
             <span className={`flex h-7 w-7 shrink-0 items-center justify-center rounded-full text-xs font-semibold ${isAnswered(answers[q.id]) ? "bg-brand-700 text-white" : "bg-slate-100 text-slate-600"}`}>{i + 1}</span>

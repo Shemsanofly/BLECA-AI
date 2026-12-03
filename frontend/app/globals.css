@@ -3,43 +3,77 @@
 @tailwind utilities;
 
 @layer base {
-  body { @apply bg-slate-50 text-slate-900 antialiased; }
-  a:focus-visible, button:focus-visible, summary:focus-visible, [tabindex]:focus-visible { @apply outline-none ring-2 ring-brand-500 ring-offset-2; }
-  input[type="radio"], input[type="checkbox"] { accent-color: theme("colors.brand.600"); }
+  html { -webkit-tap-highlight-color: transparent; scroll-padding-top: 5rem; }
+  @media (prefers-reduced-motion: no-preference) { html { scroll-behavior: smooth; } }
+  body { @apply bg-paper font-sans text-slate-900 antialiased; font-feature-settings: "ss01", "cv11"; text-rendering: optimizeLegibility; }
+  ::selection { @apply bg-brand-200 text-brand-950; }
+  :focus-visible { outline: none; }
+  a:focus-visible, button:focus-visible, summary:focus-visible, [tabindex]:focus-visible, select:focus-visible { @apply ring-2 ring-brand-600 ring-offset-2 ring-offset-white; }
+  input[type="radio"], input[type="checkbox"] { accent-color: theme("colors.brand.700"); }
   details > summary { list-style: none; }
   details > summary::-webkit-details-marker { display: none; }
+  .font-display { font-optical-sizing: auto; letter-spacing: -0.02em; }
+  hr { @apply border-slate-200; }
+}
+
+@layer components {
+  /* Quiet textured surface used behind heroes and auth screens. */
+  .bg-grain {
+    background-image:
+      radial-gradient(circle at 1px 1px, rgba(27, 26, 23, 0.07) 1px, transparent 0);
+    background-size: 22px 22px;
+  }
+  .skeleton {
+    background: linear-gradient(90deg, theme("colors.slate.200") 0%, theme("colors.slate.100") 40%, theme("colors.slate.200") 80%);
+    background-size: 200% 100%;
+    @apply animate-shimmer;
+  }
+  /* Scroll reveal: elements start slightly lowered and fade in once on screen (see components/reveal.tsx). */
+  .reveal { opacity: 0; transform: translateY(14px); transition: opacity 0.7s cubic-bezier(0.2, 0.7, 0.2, 1), transform 0.7s cubic-bezier(0.2, 0.7, 0.2, 1); transition-delay: var(--reveal-delay, 0ms); }
+  .reveal.is-visible { opacity: 1; transform: none; }
+  .eyebrow { @apply text-[11px] font-semibold uppercase tracking-[0.14em] text-slate-500; }
 }
 
 @layer utilities {
   .pb-safe { padding-bottom: env(safe-area-inset-bottom); }
+  .text-balance { text-wrap: balance; }
+  .text-pretty { text-wrap: pretty; }
+  .scrollbar-none { scrollbar-width: none; }
+  .scrollbar-none::-webkit-scrollbar { display: none; }
 }
 
 @media (prefers-reduced-motion: reduce) {
-  *, *::before, *::after { animation-duration: 0.01ms !important; transition-duration: 0.01ms !important; }
+  *, *::before, *::after { animation-duration: 0.01ms !important; animation-iteration-count: 1 !important; transition-duration: 0.01ms !important; }
+  .reveal { opacity: 1; transform: none; }
+}
+
+@media print {
+  body { background: white; }
 }
 
 /* Markdown content (lessons and tutor replies). Raw HTML is never rendered. */
 @layer components {
-  .md { @apply text-[15px] leading-relaxed text-slate-800 break-words; }
-  .md > * + * { @apply mt-3; }
-  .md h1 { @apply text-xl font-bold text-slate-900; }
-  .md h2 { @apply text-lg font-bold text-slate-900; }
+  .md { @apply text-[15.5px] leading-[1.7] text-slate-800 break-words; }
+  .md > * + * { @apply mt-3.5; }
+  .md h1 { @apply font-display text-2xl font-semibold text-slate-900; }
+  .md h2 { @apply font-display text-xl font-semibold text-slate-900; }
   .md h3, .md h4 { @apply text-base font-semibold text-slate-900; }
-  .md :is(h1, h2, h3, h4) { @apply mt-5 first:mt-0; }
-  .md a { @apply font-medium text-brand-700 underline underline-offset-2 hover:text-brand-800; }
+  .md :is(h1, h2, h3, h4) { @apply mt-6 first:mt-0; }
+  .md a { @apply font-medium text-brand-700 underline decoration-brand-300 decoration-2 underline-offset-2 hover:decoration-brand-700; }
   .md strong { @apply font-semibold text-slate-900; }
-  .md ul { @apply list-disc space-y-1 pl-5; }
-  .md ol { @apply list-decimal space-y-1 pl-5; }
+  .md ul { @apply list-disc space-y-1 pl-5 marker:text-brand-500; }
+  .md ol { @apply list-decimal space-y-1 pl-5 marker:font-semibold marker:text-brand-700; }
   .md li > :is(ul, ol) { @apply mt-1; }
-  .md blockquote { @apply border-l-4 border-brand-200 bg-brand-50/50 py-1 pl-3 text-slate-700; }
-  .md code { @apply rounded bg-slate-100 px-1.5 py-0.5 font-mono text-[0.85em] text-slate-900; }
-  .md pre { @apply overflow-x-auto rounded-xl bg-slate-900 p-3 text-sm leading-normal text-slate-100; }
+  .md blockquote { @apply rounded-r-lg border-l-[3px] border-sun-400 bg-sun-50/70 py-2 pl-3 pr-2 text-slate-700; }
+  .md code { @apply rounded-md bg-slate-100 px-1.5 py-0.5 font-mono text-[0.85em] text-slate-900; }
+  .md pre { @apply overflow-x-auto rounded-xl bg-ink p-4 text-sm leading-normal text-slate-100; }
   .md pre code { @apply bg-transparent p-0 text-inherit; }
   .md hr { @apply border-slate-200; }
   .md img { @apply max-w-full rounded-lg; }
-  .md .md-table { @apply overflow-x-auto; }
+  .md .md-table { @apply overflow-x-auto rounded-lg border border-slate-200; }
   .md table { @apply w-full border-collapse text-sm; }
-  .md th, .md td { @apply border border-slate-200 px-2 py-1 text-left; }
+  .md th, .md td { @apply border-b border-slate-200 px-3 py-2 text-left; }
   .md th { @apply bg-slate-50 font-semibold; }
-  .md-chat { @apply text-sm; }
+  .md tr:last-child td { @apply border-b-0; }
+  .md-chat { @apply text-[15px]; }
 }

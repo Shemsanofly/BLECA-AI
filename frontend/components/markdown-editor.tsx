@@ -13,7 +13,7 @@ export function MarkdownEditor({ value, onChange, disabled, ...p }: Props) {
   const { t } = useT();
   const [preview, setPreview] = useState(false);
   const tab = (active: boolean) =>
-    `rounded-lg px-3 py-1 text-xs font-medium ${active ? "bg-white text-slate-900 shadow-sm" : "text-slate-600 hover:text-slate-900"}`;
+    `rounded-lg px-3 py-1 text-xs font-medium ${active ? "bg-white text-slate-900 shadow-card" : "text-slate-600 hover:text-slate-900"}`;
   return (
     <div className="space-y-1.5">
       <div className="flex flex-wrap items-center justify-between gap-2">

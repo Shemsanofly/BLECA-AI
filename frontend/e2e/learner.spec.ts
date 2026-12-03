@@ -1,4 +1,4 @@
-import { expect, logIn, test } from "./helpers";
+import { expect, logIn, test, confirmInApp } from "./helpers";
 
 test.beforeEach(async ({ page }) => {
   await logIn(page, "learner");
@@ -87,6 +87,7 @@ test("tutor answers cite sources, and history survives a reload", async ({ page 
   const historyButton = page.getByRole("button", { name: "History" });
   if (await historyButton.isVisible()) await historyButton.click();
   await page.getByRole("button", { name: "Delete conversation: What is a variable?" }).click();
+  await confirmInApp(page);
   await expect(page.getByText("No past conversations yet.").filter({ visible: true })).toBeVisible();
   await expect(page).toHaveURL(/\/tutor$/);
 });

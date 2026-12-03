@@ -61,7 +61,7 @@ export function NotificationBell() {
   return (
     <div className="relative">
       <button ref={button} type="button" onClick={toggle} aria-expanded={open} aria-controls="notifications-panel"
-        className="relative flex h-9 w-9 items-center justify-center rounded-lg text-slate-700 hover:bg-slate-100">
+        className="relative flex h-10 w-10 items-center justify-center rounded-lg text-slate-600 transition-colors hover:bg-slate-900/5 hover:text-slate-900">
         <BellIcon size={20} />
         <span className="sr-only">{t("notifications")}{unread > 0 ? `, ${t("unreadCount").replace("{count}", String(unread))}` : ""}</span>
         {unread > 0 && (
@@ -72,7 +72,7 @@ export function NotificationBell() {
       </button>
       {open && (
         <div ref={panel} id="notifications-panel" role="region" aria-label={t("notifications")} tabIndex={-1}
-          className="fixed inset-x-3 top-14 z-50 max-h-[70vh] overflow-hidden rounded-2xl border border-slate-200 bg-white shadow-xl outline-none sm:absolute sm:inset-x-auto sm:right-0 sm:top-11 sm:w-96">
+          className="fixed inset-x-3 top-16 z-50 max-h-[70vh] animate-scale-in overflow-hidden rounded-xl border border-slate-200 bg-white shadow-pop outline-none sm:absolute sm:inset-x-auto sm:right-0 sm:top-12 sm:w-96 sm:origin-top-right">
           <div className="border-b border-slate-100 px-4 py-3 font-semibold">{t("notifications")}</div>
           <ul className="max-h-[50vh] divide-y divide-slate-100 overflow-y-auto">
             {!data || data.items.length === 0 ? (

@@ -74,13 +74,13 @@ export default function ResetPassword() {
       {state === "ready" && (
         <form onSubmit={submit} className="space-y-4">
           <Field label={t("newPassword")} hint={t("passwordHint")}>
-            <PasswordInput autoComplete="new-password" minLength={8} required autoFocus value={password} onChange={(e) => setPassword(e.target.value)} />
+            <PasswordInput showStrength autoComplete="new-password" minLength={8} required autoFocus value={password} onChange={(e) => setPassword(e.target.value)} />
           </Field>
           <Field label={t("confirmPassword")}>
             <PasswordInput autoComplete="new-password" minLength={8} required value={confirm} onChange={(e) => setConfirm(e.target.value)} />
           </Field>
           <ErrorText msg={err} />
-          <Button className="w-full" loading={busy}>{t("savePassword")}</Button>
+          <Button size="lg" className="w-full" loading={busy}>{t("savePassword")}</Button>
         </form>
       )}
     </AuthShell>

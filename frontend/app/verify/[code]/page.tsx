@@ -33,7 +33,7 @@ export default function VerifyCodePage() {
     </div>
   );
   return (
-    <AuthShell title={t("verifyTitle")} subtitle={t("verifyIntro")}>
+    <AuthShell aside={false} title={t("verifyTitle")} subtitle={t("verifyIntro")}>
       {cert === undefined
         ? <div className="flex justify-center py-4 text-brand-600" role="status"><Spinner className="h-6 w-6" /></div>
         : <div className="space-y-4"><Alert tone="error">{t("certificateNotFound")}</Alert><VerifyForm initial={decodeURIComponent(code)} /></div>}

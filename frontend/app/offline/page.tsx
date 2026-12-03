@@ -6,7 +6,7 @@ import { Button } from "@/components/ui";
 export default function OfflinePage() {
   const { t } = useT();
   return (
-    <AuthShell title={t("offlineTitle")} subtitle={t("offlineBody")}>
+    <AuthShell aside={false} title={t("offlineTitle")} subtitle={t("offlineBody")}>
       <Button className="w-full" onClick={() => window.location.reload()}>{t("retry")}</Button>
     </AuthShell>
   );

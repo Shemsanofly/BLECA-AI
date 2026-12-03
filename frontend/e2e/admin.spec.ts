@@ -1,4 +1,4 @@
-import { expect, logIn, test } from "./helpers";
+import { expect, logIn, test, confirmInApp } from "./helpers";
 
 test.beforeEach(async ({ page }) => {
   await logIn(page, "admin");
@@ -16,6 +16,7 @@ test("find a user by email and change their roles", async ({ page }) => {
   await expect(person.getByRole("button", { name: "Remove Instructor role" })).toBeVisible();
 
   await person.getByRole("button", { name: "Remove Instructor role" }).click();
+  await confirmInApp(page);
   await expect(person.getByRole("button", { name: "Remove Instructor role" })).toHaveCount(0);
   await expect(person.getByRole("button", { name: "Remove Learner role" })).toBeVisible();
 });
@@ -46,6 +47,7 @@ test("course editor: reorder, delete, and keep unsaved edits", async ({ page }) 
   await firstLesson.getByLabel("Lesson title", { exact: true }).fill("Cells, rows and columns");
   await expect(spreadsheets.getByText("Unsaved changes")).toBeVisible();
   await spreadsheets.getByRole("button", { name: "Delete lesson" }).nth(1).click();
+  await confirmInApp(page);
   await expect(page.getByText("Lesson deleted")).toBeVisible();
   await expect(spreadsheets.getByText("Formulas")).toHaveCount(0);
   await expect(firstLesson.getByLabel("Lesson title", { exact: true })).toHaveValue("Cells, rows and columns");
@@ -60,6 +62,7 @@ test("archive a course and restore it as a draft", async ({ page }) => {
   await page.goto("/admin/courses");
   await page.getByRole("button", { name: /Data Basics/ }).click();
   await page.getByRole("button", { name: "Archive course" }).click();
+  await confirmInApp(page);
   await expect(page.getByText("Archived courses are hidden from learners.")).toBeVisible();
   await page.getByRole("button", { name: "Restore as draft" }).click();
   await expect(page.getByText("Course restored as a draft")).toBeVisible();

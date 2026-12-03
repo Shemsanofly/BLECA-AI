@@ -7,9 +7,10 @@ import { useMe } from "@/lib/me";
 import { useT } from "@/lib/i18n";
 import type { TranslationKey } from "@/lib/i18n";
 import type { CourseLesson, CourseModule, ManagedCourse } from "@/lib/types";
-import { Badge, Button, Card, Field, Input, Label, PageHeader, Select, Textarea, Toast } from "@/components/ui";
+import { Badge, Button, Card, Field, Input, Label, PageHeader, Select, Textarea, Toast, BackLink } from "@/components/ui";
 import { CheckIcon, ChevronDownIcon, PlusIcon } from "@/components/icons";
 import { MarkdownEditor } from "@/components/markdown-editor";
+import { useConfirm } from "@/components/confirm";
 
 type LessonDraft = { title: string; content: string };
 type QuizOption = { id: string; text: string };
@@ -75,6 +76,7 @@ const DirtyBadge = () => {
 export default function CourseManagementPage() {
   const me = useMe();
   const { t } = useT();
+  const confirm = useConfirm();
   const isAdmin = me.roles.includes("admin");
   const isStaff = isAdmin || me.roles.includes("instructor");
   const [courses, setCourses] = useState<ManagedCourse[]>([]);
@@ -179,15 +181,15 @@ export default function CourseManagementPage() {
   // Structural changes (add, delete, reorder, status) run one at a time.
   const structureBusy = Array.from(busy).some((k) => k.startsWith("structure"));
 
-  function selectCourse(id: string) {
+  async function selectCourse(id: string) {
     if (id === course?.id) return;
-    if (dirty && !window.confirm(t("unsavedLeave"))) return;
+    if (dirty && !(await confirm({ title: t("unsavedLeave"), destructive: true }))) return;
     act(`open:${id}`, () => openCourse(id));
   }
 
   async function createCourse(e: React.FormEvent) {
     e.preventDefault();
-    if (dirty && !window.confirm(t("unsavedLeave"))) return;
+    if (dirty && !(await confirm({ title: t("unsavedLeave"), destructive: true }))) return;
     await act("structure:create", async () => {
       const created = await post<{ id: string }>("/admin/courses", {
         title: createTitle, description: createDescription, level: "beginner", language: "en",
@@ -269,25 +271,25 @@ export default function CourseManagementPage() {
     try { await put(`${base}/modules/${m.id}/lessons/order`, { ids: lessons.map((l) => l.id) }); }
     finally { await reloadCourse(id); }
   }, "orderSaved");
-  const deleteModule = (m: CourseModule) => {
-    if (!window.confirm(t("deleteModuleConfirm").replace("{title}", moduleTitleOf(m)))) return;
+  const deleteModule = async (m: CourseModule) => {
+    if (!(await confirm({ title: t("deleteModuleConfirm").replace("{title}", moduleTitleOf(m)), destructive: true, confirmLabel: t("deleteModule") }))) return;
     act("structure:delete", async () => {
       await api(`${base}/modules/${m.id}`, { method: "DELETE" });
       clearModuleEdit(m.id); m.lessons.forEach((l) => clearLessonEdit(l.id));
       await reloadCourse(id);
     }, "moduleDeleted");
   };
-  const deleteLesson = (m: CourseModule, l: CourseLesson) => {
-    if (!window.confirm(t("deleteLessonConfirm").replace("{title}", lessonOf(l).title))) return;
+  const deleteLesson = async (m: CourseModule, l: CourseLesson) => {
+    if (!(await confirm({ title: t("deleteLessonConfirm").replace("{title}", lessonOf(l).title), destructive: true, confirmLabel: t("deleteLesson") }))) return;
     act("structure:delete", async () => {
       await api(`${base}/modules/${m.id}/lessons/${l.id}`, { method: "DELETE" });
       clearLessonEdit(l.id);
       await reloadCourse(id);
     }, "lessonDeleted");
   };
-  const setStatus = (action: "publish" | "archive" | "restore") => {
+  const setStatus = async (action: "publish" | "archive" | "restore") => {
     const confirmKey = { publish: "publishConfirm", archive: "archiveConfirm", restore: null }[action] as TranslationKey | null;
-    if (confirmKey && !window.confirm(t(confirmKey))) return;
+    if (confirmKey && !(await confirm({ title: t(confirmKey), destructive: action === "archive" }))) return;
     const success = { publish: "coursePublished", archive: "courseArchived", restore: "courseRestored" }[action] as TranslationKey;
     act(`structure:${action}`, async () => {
       await post(`${base}/${action}`);
@@ -328,7 +330,7 @@ export default function CourseManagementPage() {
 
   return (
     <div className="space-y-4">
-      <Link href="/admin" className="text-sm font-medium text-slate-600 hover:text-brand-700">← {t("admin")}</Link>
+      <BackLink href="/admin">{t("admin")}</BackLink>
       <PageHeader title={t("courseManagement")} subtitle={t("courseManagementIntro")} />
       {/* Floating notices stay visible on this long editing page. */}
       <Toast msg={message} onDone={clearMessage} />

@@ -6,7 +6,7 @@ import { api, post } from "@/lib/api";
 import { formatDate } from "@/lib/format";
 import { useT } from "@/lib/i18n";
 import type { ReviewDetail, ReviewQuestion } from "@/lib/types";
-import { Alert, Badge, Button, Card, ErrorText, Field, Input, PageHeader, PageSkeleton, Textarea, Toast } from "@/components/ui";
+import { Alert, Badge, Button, Card, ErrorText, Field, Input, PageHeader, PageSkeleton, Textarea, Toast, BackLink } from "@/components/ui";
 
 type Draft = Record<string, { points: string; comment: string }>;
 
@@ -51,7 +51,7 @@ export default function ReviewAttemptPage() {
 
   return (
     <div className="mx-auto max-w-3xl space-y-5">
-      <Link href="/admin/reviews" className="text-sm font-medium text-slate-600 hover:text-brand-700">← {t("backToReviews")}</Link>
+      <BackLink href="/admin/reviews">{t("backToReviews")}</BackLink>
       <PageHeader title={detail.learner_name || t("reviewAttempt")}
         subtitle={<>{detail.assessment_title} · {t("submitted").replace("{date}", formatDate(detail.submitted_at, lang, true))}</>}
         action={detail.score !== null && <Badge tone={detail.needs_review ? "amber" : "green"} className="text-sm">{t("score")}: {Math.round(detail.score)}%</Badge>} />

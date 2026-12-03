@@ -6,6 +6,7 @@ import { useT, type TranslationKey } from "@/lib/i18n";
 import type { Role, UserSummary } from "@/lib/types";
 import { PlusIcon, SearchIcon, UserIcon } from "./icons";
 import { Badge, Button, ErrorText, Input, Select, Spinner } from "./ui";
+import { useConfirm } from "@/components/confirm";
 
 const ROLES: Role[] = ["learner", "instructor", "mentor", "admin"];
 const ROLE_LABEL: Record<Role, TranslationKey> = { learner: "roleLearner", instructor: "roleInstructor", mentor: "roleMentor", admin: "roleAdmin" };
@@ -15,6 +16,7 @@ const ROLE_TONE = { admin: "red", instructor: "blue", mentor: "amber", learner: 
 export function RoleManager({ onMessage }: { onMessage: (msg: string) => void }) {
   const me = useMe();
   const { t } = useT();
+  const confirm = useConfirm();
   const [query, setQuery] = useState("");
   const [results, setResults] = useState<UserSummary[] | null>(null);
   const [searching, setSearching] = useState(false);
@@ -49,7 +51,7 @@ export function RoleManager({ onMessage }: { onMessage: (msg: string) => void })
   }
   async function remove(user: UserSummary, role: Role) {
     const name = user.full_name || user.email || user.id;
-    if (!window.confirm(t("removeRoleConfirm").replace("{role}", t(ROLE_LABEL[role])).replace("{name}", name))) return;
+    if (!(await confirm({ title: t("removeRoleConfirm").replace("{role}", t(ROLE_LABEL[role])).replace("{name}", name), destructive: true, confirmLabel: t("removeRole").replace("{role}", t(ROLE_LABEL[role])) }))) return;
     setPending(`${user.id}:${role}`); setErr("");
     try {
       replace(await api<UserSummary>(`/admin/users/${encodeURIComponent(user.id)}/roles/${role}`, { method: "DELETE" }));

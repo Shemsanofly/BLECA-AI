@@ -6,7 +6,7 @@ import { api } from "@/lib/api";
 import { useT } from "@/lib/i18n";
 import type { Certificate } from "@/lib/types";
 import { CertificateView } from "@/components/certificate-view";
-import { Alert, Button, ErrorText, PageSkeleton } from "@/components/ui";
+import { Alert, Button, ErrorText, PageSkeleton, BackLink } from "@/components/ui";
 
 export default function CertificatePage() {
   const { t } = useT();
@@ -23,7 +23,7 @@ export default function CertificatePage() {
   return (
     <div className="space-y-4">
       <div className="flex flex-wrap items-center justify-between gap-2 print:hidden">
-        <Link href="/dashboard" className="text-sm font-medium text-slate-600 hover:text-brand-700">← {t("home")}</Link>
+        <BackLink href="/dashboard">{t("home")}</BackLink>
         <div className="flex flex-wrap gap-2">
           <Button variant="outline" size="sm" onClick={async () => {
             await navigator.clipboard.writeText(`${window.location.origin}/verify/${cert.code}`); setCopied(true);

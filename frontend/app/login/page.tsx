@@ -39,7 +39,7 @@ export default function Login() {
           </div>
         </div>
         <ErrorText msg={err} />
-        <Button className="w-full" loading={busy}>{t("login")}</Button>
+        <Button size="lg" className="w-full" loading={busy}>{t("login")}</Button>
       </form>
     </AuthShell>
   );

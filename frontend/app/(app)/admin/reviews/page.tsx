@@ -6,13 +6,13 @@ import { formatDate } from "@/lib/format";
 import { useT } from "@/lib/i18n";
 import type { ReviewSummary } from "@/lib/types";
 import { ChevronRightIcon, ClipboardIcon } from "@/components/icons";
-import { Badge, EmptyState, ErrorText, PageHeader, PageSkeleton } from "@/components/ui";
+import { Badge, EmptyState, ErrorText, PageHeader, PageSkeleton, BackLink } from "@/components/ui";
 
 function List({ items, empty }: { items: ReviewSummary[]; empty?: React.ReactNode }) {
   const { t, lang } = useT();
   if (!items.length) return <>{empty}</>;
   return (
-    <ul className="divide-y divide-slate-100 overflow-hidden rounded-2xl border border-slate-200 bg-white shadow-sm">
+    <ul className="divide-y divide-slate-100 overflow-hidden rounded-xl border border-slate-200 bg-white shadow-card">
       {items.map((a) => (
         <li key={a.id}>
           <Link href={`/admin/reviews/${a.id}`} className="flex items-center gap-3 p-4 hover:bg-slate-50">
@@ -43,7 +43,7 @@ export default function ReviewsPage() {
 
   return (
     <>
-      <Link href="/admin" className="text-sm font-medium text-slate-600 hover:text-brand-700">← {t("admin")}</Link>
+      <BackLink href="/admin">{t("admin")}</BackLink>
       <PageHeader title={t("reviews")} subtitle={t("reviewsIntro")} />
       <ErrorText msg={err} />
       {pending === null && !err ? <PageSkeleton rows={2} /> : (

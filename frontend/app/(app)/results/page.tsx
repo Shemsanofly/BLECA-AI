@@ -30,7 +30,7 @@ export default function ResultsPage() {
               : r.passed === false ? <Badge tone="red">{t("notPassed")}</Badge>
               : r.reviewed_at ? <Badge tone="blue">{t("reviewedOn").replace("{date}", formatDate(r.reviewed_at, lang))}</Badge> : null;
             return (
-              <li key={r.id} className="rounded-2xl border border-slate-200 bg-white shadow-sm">
+              <li key={r.id} className="rounded-xl border border-slate-200 bg-white shadow-card">
                 <details className="group" open={r.written.some((w) => w.comment) || undefined}>
                   <summary className="flex cursor-pointer items-center gap-3 rounded-2xl p-4 hover:bg-slate-50">
                     <span className="min-w-0 flex-1">

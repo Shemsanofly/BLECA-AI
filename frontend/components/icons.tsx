@@ -36,16 +36,47 @@ export const UserIcon = make(<><circle cx="12" cy="8" r="4" /><path d="M4 21a8 8
 export const ClipboardIcon = make(<><rect x="5" y="4" width="14" height="17" rx="2" /><path d="M9 4V3h6v1M9 11h6M9 15h4" /></>);
 
 export const BellIcon = make(<><path d="M6 8a6 6 0 1 1 12 0c0 7 3 9 3 9H3s3-2 3-9" /><path d="M10.3 21a1.94 1.94 0 0 0 3.4 0" /></>);
+export const ArrowRightIcon = make(<><path d="M5 12h14" /><path d="m13 6 6 6-6 6" /></>);
+export const ArrowUpRightIcon = make(<><path d="M7 17 17 7" /><path d="M8 7h9v9" /></>);
+export const MenuIcon = make(<><path d="M4 7h16M4 12h16M4 17h10" /></>);
+export const XIcon = make(<><path d="M6 6l12 12M18 6 6 18" /></>);
+export const SettingsIcon = make(<><circle cx="12" cy="12" r="3" /><path d="M19.4 15a1.7 1.7 0 0 0 .3 1.8l.1.1a2 2 0 1 1-2.8 2.8l-.1-.1a1.7 1.7 0 0 0-1.8-.3 1.7 1.7 0 0 0-1 1.5V21a2 2 0 1 1-4 0v-.1a1.7 1.7 0 0 0-1.1-1.5 1.7 1.7 0 0 0-1.8.3l-.1.1a2 2 0 1 1-2.8-2.8l.1-.1a1.7 1.7 0 0 0 .3-1.8 1.7 1.7 0 0 0-1.5-1H3a2 2 0 1 1 0-4h.1a1.7 1.7 0 0 0 1.5-1.1 1.7 1.7 0 0 0-.3-1.8l-.1-.1a2 2 0 1 1 2.8-2.8l.1.1a1.7 1.7 0 0 0 1.8.3H9a1.7 1.7 0 0 0 1-1.5V3a2 2 0 1 1 4 0v.1a1.7 1.7 0 0 0 1 1.5 1.7 1.7 0 0 0 1.8-.3l.1-.1a2 2 0 1 1 2.8 2.8l-.1.1a1.7 1.7 0 0 0-.3 1.8V9a1.7 1.7 0 0 0 1.5 1H21a2 2 0 1 1 0 4h-.1a1.7 1.7 0 0 0-1.5 1Z" /></>);
+export const AwardIcon = make(<><circle cx="12" cy="9" r="6" /><path d="m8.5 14-1.5 7 5-3 5 3-1.5-7" /></>);
+export const UsersIcon = make(<><circle cx="9" cy="8" r="3.5" /><path d="M2.5 20a6.5 6.5 0 0 1 13 0" /><path d="M16 4.6a3.5 3.5 0 0 1 0 6.8M18 14.2a6.5 6.5 0 0 1 3.5 5.8" /></>);
+export const ChartIcon = make(<><path d="M4 20V4" /><path d="M4 20h16" /><path d="m8 15 3.5-4 3 2.5L20 7" /></>);
+export const EyeIcon = make(<><path d="M2 12s3.6-7 10-7 10 7 10 7-3.6 7-10 7S2 12 2 12Z" /><circle cx="12" cy="12" r="3" /></>);
+export const EyeOffIcon = make(<><path d="M10.6 5.1A10 10 0 0 1 12 5c6.4 0 10 7 10 7a17 17 0 0 1-2.6 3.4M6.6 6.6A17 17 0 0 0 2 12s3.6 7 10 7a9.8 9.8 0 0 0 5.4-1.6" /><path d="M9.9 9.9a3 3 0 0 0 4.2 4.2M3 3l18 18" /></>);
+export const ClockIcon = make(<><circle cx="12" cy="12" r="9" /><path d="M12 7v5l3 2" /></>);
+export const TargetIcon = make(<><circle cx="12" cy="12" r="9" /><circle cx="12" cy="12" r="5" /><circle cx="12" cy="12" r="1" /></>);
+export const LayersIcon = make(<><path d="m12 3 9 5-9 5-9-5 9-5Z" /><path d="m3 13 9 5 9-5" /></>);
+export const CalendarIcon = make(<><rect x="3.5" y="5" width="17" height="15.5" rx="2" /><path d="M3.5 10h17M8 3v4M16 3v4" /></>);
+export const QuoteIcon = make(<><path d="M10 7H6a2 2 0 0 0-2 2v3a2 2 0 0 0 2 2h2v1a3 3 0 0 1-3 3M20 7h-4a2 2 0 0 0-2 2v3a2 2 0 0 0 2 2h2v1a3 3 0 0 1-3 3" /></>);
+export const DownloadIcon = make(<><path d="M12 4v11" /><path d="m7 10 5 5 5-5" /><path d="M5 20h14" /></>);
+export const TrashIcon = make(<><path d="M4 7h16M10 11v6M14 11v6M6 7l1 13h10l1-13M9 7V4h6v3" /></>);
+export const WifiOffIcon = make(<><path d="M2 8.8a15 15 0 0 1 4.2-2.6M10.7 5a15 15 0 0 1 11.3 3.8M5 12.5a10 10 0 0 1 5.2-2.7M16.8 10.6A10 10 0 0 1 19 12.5M8.5 16a5 5 0 0 1 7 0M12 20h.01M3 3l18 18" /></>);
+
+/** The BLECA mark: a learning route climbing towards a marigold sun. */
+export function LogoMark({ size = 32, className = "" }: { size?: number; className?: string }) {
+  return (
+    <svg width={size} height={size} viewBox="0 0 32 32" aria-hidden="true" focusable="false" className={`shrink-0 ${className}`}>
+      <rect width="32" height="32" rx="9" fill="#155a44" />
+      <path d="M7 24.5c3.2 0 4.2-4.2 7.4-4.2s3.6 2.6 6.2 2.6c2.4 0 2.6-6.4 4.4-11.4" fill="none" stroke="#fff" strokeWidth="2.4" strokeLinecap="round" />
+      <circle cx="7.2" cy="24.5" r="1.9" fill="#fff" />
+      <circle cx="25" cy="9" r="3.4" fill="#f5a524" />
+    </svg>
+  );
+}
 
 /** `compact`: on the narrowest phones show only the mark. Use it only where the logo sits
- *  inside a link with an aria-label, so the name is still announced. */
-export function Logo({ className = "", compact = false }: { className?: string; compact?: boolean }) {
+ *  inside a link with an aria-label, so the name is still announced. `tone="light"` for dark backgrounds. */
+export function Logo({ className = "", compact = false, tone = "dark" }: { className?: string; compact?: boolean; tone?: "dark" | "light" }) {
   return (
-    <span className={`inline-flex shrink-0 items-center gap-2 whitespace-nowrap font-bold tracking-tight text-slate-900 ${className}`}>
-      <span className="flex h-8 w-8 shrink-0 items-center justify-center rounded-lg bg-gradient-to-br from-brand-500 to-brand-700 text-white shadow-sm">
-        <SparklesIcon size={18} />
+    <span className={`inline-flex shrink-0 items-center gap-2.5 whitespace-nowrap ${tone === "light" ? "text-white" : "text-ink"} ${className}`}>
+      <LogoMark />
+      <span className={`flex items-baseline gap-1 ${compact ? "max-[359px]:hidden" : ""}`}>
+        <span className="font-display text-[19px] font-semibold tracking-[-0.02em]">BLECA</span>{" "}
+        <span className={`text-[11px] font-bold tracking-[0.12em] ${tone === "light" ? "text-sun-300" : "text-brand-700"}`}>AI</span>
       </span>
-      <span className={compact ? "max-[359px]:hidden" : undefined}>BLECA <span className="text-brand-700">AI</span></span>
     </span>
   );
 }

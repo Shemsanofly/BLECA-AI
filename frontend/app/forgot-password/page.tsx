@@ -31,7 +31,7 @@ export default function ForgotPassword() {
         <form onSubmit={submit} className="space-y-4">
           <Field label={t("email")}><Input type="email" autoComplete="email" required autoFocus value={email} onChange={(e) => setEmail(e.target.value)} /></Field>
           <ErrorText msg={err} />
-          <Button className="w-full" loading={busy}>{t("sendResetLink")}</Button>
+          <Button size="lg" className="w-full" loading={busy}>{t("sendResetLink")}</Button>
         </form>
       )}
     </AuthShell>

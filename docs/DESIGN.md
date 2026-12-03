@@ -1,0 +1,51 @@
+# BLECA design system
+
+The look is meant to feel like a well-made study notebook: warm paper, deep forest-green ink and a
+marigold accent, rather than a generic SaaS template. BLECA's signature motif is the **route**: a
+learning path climbing towards a sun. It appears in the logo, the course covers, the hero and
+empty states.
+
+## Tokens (`frontend/tailwind.config.ts`)
+
+| Token | Use |
+| --- | --- |
+| `paper` `#f6f4ef` | Page background |
+| `ink` `#13201a` | Dark panels (focus panel, tutor spotlight, code blocks) |
+| `brand-*` (forest green, main `brand-700` `#155a44`) | Actions, links, active navigation, progress |
+| `sun-*` (marigold) | Achievements, highlights, "needs attention". Never body text |
+| `slate-*` | Re-tuned to warm neutrals, so every existing `slate-*` class follows the theme. `slate-500` and darker meet WCAG AA as text |
+| `shadow-card` / `shadow-lift` / `shadow-pop` | Resting cards / hovered cards / floating layers (menus, dialogs, toasts) |
+
+## Type
+
+- **Fraunces** (`font-display`) for page titles, big numbers and editorial headings.
+- **Instrument Sans** (`font-sans`) for everything else.
+- Both are self-hosted in `frontend/app/fonts/` (Latin subset, Open Font License), so builds and first
+  paint do not depend on a font service.
+
+## Components (`frontend/components/ui.tsx` unless noted)
+
+- `Button` / `ButtonLink`: `primary`, `outline`, `ghost`, `danger` (outlined), `destructive` (solid red,
+  for confirming deletions), `inverse` (on dark panels); sizes `sm`, `md`, `lg`.
+- `PageHeader` (optional `eyebrow`), `Section`, `Card`, `Stat`, `ProgressBar`, `ProgressRing`,
+  `Badge` (status dot so colour is never the only signal), `Avatar`, `EmptyState`, `Skeleton`
+  (shimmer), `Alert`, `Toast`, `BackLink`.
+- `useConfirm()` (`components/confirm.tsx`): an accessible modal dialog that replaces
+  `window.confirm()`. Pass `destructive: true` for irreversible actions.
+- `PasswordInput showStrength` (`components/password-input.tsx`): show/hide toggle and a strength meter.
+- `CourseCover` (`components/course-cover.tsx`): a generated cover per course, stable for a given title.
+- `Reveal` (`components/reveal.tsx`): fade-up on scroll for marketing sections only.
+
+## Layout
+
+- Signed-in app: sidebar navigation on wide screens (grouped by Learn / Progress / Mentoring /
+  Manage, by role), a top bar with notifications, and bottom tabs plus an account sheet on phones
+  and tablets.
+- Sign-in screens: form on the left, a quiet brand panel on wide screens.
+
+## Motion and accessibility
+
+- Motion is short (150–700 ms), eased, and switched off under `prefers-reduced-motion`.
+- Focus rings are always visible for keyboard users; touch targets are at least 36 px (44 px for
+  primary actions).
+- The Playwright suite runs axe (WCAG 2.1 A/AA) on every page, on desktop and phone sizes.

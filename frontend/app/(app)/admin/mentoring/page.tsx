@@ -7,11 +7,13 @@ import { useMe } from "@/lib/me";
 import { useT } from "@/lib/i18n";
 import type { MentorSuggestion, Mentorship, UserSummary } from "@/lib/types";
 import { SearchIcon, UserIcon } from "@/components/icons";
-import { Badge, Button, Card, EmptyState, ErrorText, Input, PageHeader, Spinner, Toast } from "@/components/ui";
+import { Badge, Button, Card, EmptyState, ErrorText, Input, PageHeader, Spinner, Toast, BackLink } from "@/components/ui";
+import { useConfirm } from "@/components/confirm";
 
 export default function MentoringAdminPage() {
   const me = useMe();
   const { t, lang } = useT();
+  const confirm = useConfirm();
   const [active, setActive] = useState<Mentorship[] | null>(null);
   const [query, setQuery] = useState("");
   const [learners, setLearners] = useState<UserSummary[] | null>(null);
@@ -51,7 +53,7 @@ export default function MentoringAdminPage() {
     setBusy(null);
   }
   async function end(m: Mentorship) {
-    if (!window.confirm(t("endMentorshipConfirm").replace("{mentor}", m.mentor_name).replace("{learner}", m.learner_name))) return;
+    if (!(await confirm({ title: t("endMentorshipConfirm").replace("{mentor}", m.mentor_name).replace("{learner}", m.learner_name), destructive: true, confirmLabel: t("endMentorship") }))) return;
     setBusy(m.id); setErr("");
     try { await post(`/mentoring/assignments/${m.id}/end`); setMsg(t("mentorshipEnded")); await loadActive(); }
     catch (e: any) { setErr(e.message); }
@@ -62,7 +64,7 @@ export default function MentoringAdminPage() {
 
   return (
     <>
-      <Link href="/admin" className="text-sm font-medium text-slate-600 hover:text-brand-700">← {t("admin")}</Link>
+      <BackLink href="/admin">{t("admin")}</BackLink>
       <PageHeader title={t("mentoring")} subtitle={t("mentoringIntro")} />
       <Toast msg={msg} onDone={clearMsg} />
       <ErrorText msg={err} />
@@ -115,7 +117,7 @@ export default function MentoringAdminPage() {
           <h2 id="active-heading" className="font-semibold">{t("activeMentorships")}</h2>
           {active === null ? <Spinner className="h-5 w-5 text-brand-600" /> : active.length === 0
             ? <EmptyState icon={<UserIcon />} title={t("noMentorships")} />
-            : <ul className="divide-y divide-slate-100 rounded-2xl border border-slate-200 bg-white shadow-sm">{active.map((m) => (
+            : <ul className="divide-y divide-slate-100 rounded-xl border border-slate-200 bg-white shadow-card">{active.map((m) => (
               <li key={m.id} className="flex items-center gap-3 p-4">
                 <span className="min-w-0 flex-1 text-sm">
                   <span className="block"><b>{m.learner_name}</b> ← {m.mentor_name}</span>

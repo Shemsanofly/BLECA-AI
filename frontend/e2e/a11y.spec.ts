@@ -5,6 +5,9 @@ import { expect, logIn, test } from "./helpers";
 /** Fail on any WCAG 2.1 A/AA violation axe can detect automatically. */
 async function audit(page: Page, label: string) {
   await page.waitForLoadState("networkidle");
+  // Audit the settled page: let entrance fades finish (looping animations are ignored).
+  await page.evaluate(() => Promise.all(document.getAnimations()
+    .filter((a) => a.effect?.getTiming().iterations !== Infinity).map((a) => a.finished.catch(() => {}))));
   const { violations } = await new AxeBuilder({ page }).withTags(["wcag2a", "wcag2aa", "wcag21a", "wcag21aa"]).analyze();
   const summary = violations.map((v) => `${v.id} (${v.impact}): ${v.help}\n    ${v.nodes.slice(0, 3).map((n) => n.target.join(" ")).join("\n    ")}`);
   expect(summary, `${label} has accessibility violations`).toEqual([]);

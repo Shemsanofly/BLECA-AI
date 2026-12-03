@@ -7,6 +7,7 @@ import { useT } from "@/lib/i18n";
 import type { Mentee, MentorProfile } from "@/lib/types";
 import { UserIcon } from "@/components/icons";
 import { Badge, Button, Card, EmptyState, ErrorText, Field, Input, PageHeader, PageSkeleton, Textarea, Toast } from "@/components/ui";
+import { useConfirm } from "@/components/confirm";
 
 function SessionForm({ mentee, onAdded }: { mentee: Mentee; onAdded: () => void }) {
   const { t } = useT();
@@ -38,6 +39,7 @@ function SessionForm({ mentee, onAdded }: { mentee: Mentee; onAdded: () => void 
 export default function MentorPage() {
   const me = useMe();
   const { t, lang } = useT();
+  const confirm = useConfirm();
   const [profile, setProfile] = useState<MentorProfile | null>(null);
   const [expertise, setExpertise] = useState("");
   const [mentees, setMentees] = useState<Mentee[] | null>(null);
@@ -66,7 +68,7 @@ export default function MentorPage() {
     setBusy(null);
   }
   async function end(m: Mentee) {
-    if (!window.confirm(t("endMentorshipConfirm").replace("{mentor}", me.full_name || "").replace("{learner}", m.full_name))) return;
+    if (!(await confirm({ title: t("endMentorshipConfirm").replace("{mentor}", me.full_name || "").replace("{learner}", m.full_name), destructive: true, confirmLabel: t("endMentorship") }))) return;
     setBusy(m.assignment_id); setErr("");
     try { await post(`/mentoring/assignments/${m.assignment_id}/end`); setMsg(t("mentorshipEnded")); await loadMentees(); }
     catch (e: any) { setErr(e.message); }

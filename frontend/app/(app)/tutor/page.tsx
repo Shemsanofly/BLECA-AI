@@ -7,6 +7,7 @@ import type { Course, TutorConversationDetail, TutorConversationSummary, TutorRe
 import { BookIcon, ChatIcon, CheckIcon, ChevronDownIcon, ClipboardIcon, PlusIcon, SendIcon, SparklesIcon } from "@/components/icons";
 import { Markdown } from "@/components/markdown-lazy";
 import { Badge, Button, ErrorText, Select, Skeleton, Spinner, Textarea } from "@/components/ui";
+import { useConfirm } from "@/components/confirm";
 
 interface Msg { role: "user" | "assistant"; text: string; grounded?: boolean; exercise?: string | null; sources?: TutorSource[]; streaming?: boolean }
 
@@ -66,6 +67,7 @@ function Sources({ sources }: { sources: TutorSource[] }) {
 
 function Tutor() {
   const { t, lang } = useT();
+  const confirm = useConfirm();
   const router = useRouter();
   const pathname = usePathname();
   const params = useSearchParams();
@@ -194,7 +196,7 @@ function Tutor() {
     if (id !== convId) router.replace(`${pathname}?c=${encodeURIComponent(id)}`, { scroll: false });
   }
   async function deleteConversation(id: string) {
-    if (!window.confirm(t("deleteChatConfirm"))) return;
+    if (!(await confirm({ title: t("deleteChatConfirm"), destructive: true, confirmLabel: t("deleteChat") }))) return;
     try {
       await api(`/tutor/conversations/${encodeURIComponent(id)}`, { method: "DELETE" });
       setHistory((h) => (h || []).filter((c) => c.id !== id));
@@ -258,13 +260,13 @@ function Tutor() {
 
       <div className="mx-auto flex w-full max-w-3xl flex-col gap-4">
         <div className="flex flex-wrap items-end justify-between gap-3">
-          <h1 className="text-xl font-bold tracking-tight sm:text-2xl">{t("tutor")}</h1>
+          <h1 className="font-display text-[28px] font-medium leading-tight text-slate-900 sm:text-[32px]">{t("tutor")}</h1>
           <div className="flex gap-2 lg:hidden">
             <Button variant="outline" size="sm" aria-haspopup="dialog" aria-expanded={historyOpen} onClick={() => setHistoryOpen(true)}><ClipboardIcon size={16} />{t("history")}</Button>
             {msgs.length > 0 && <Button variant="outline" size="sm" onClick={newChat} aria-label={t("newChat")}><PlusIcon size={16} /></Button>}
           </div>
         </div>
-        <label className="flex items-center gap-2 rounded-xl border border-slate-200 bg-white p-1 pl-3 shadow-sm">
+        <label className="flex items-center gap-2 rounded-xl border border-slate-200 bg-white p-1 pl-3 shadow-card">
           <BookIcon size={18} className="shrink-0 text-slate-500" />
           <span className="sr-only">{t("tutorScope")}</span>
           <Select className="!border-0 focus:!ring-0" value={courseId} onChange={(e) => { setCourseId(e.target.value); reset(); }}>
@@ -286,7 +288,7 @@ function Tutor() {
               <div className="mt-5 flex flex-wrap justify-center gap-2">
                 {suggestions.map((s) => (
                   <button key={s} type="button" onClick={() => ask(s)}
-                    className="rounded-full border border-slate-200 bg-white px-3 py-2 text-sm text-slate-700 shadow-sm transition hover:-translate-y-0.5 hover:border-brand-300 hover:bg-brand-50 active:scale-95">
+                    className="rounded-full border border-slate-200 bg-white px-3 py-2 text-sm text-slate-700 shadow-card transition hover:-translate-y-0.5 hover:border-brand-300 hover:bg-brand-50 active:scale-95">
                     {s}
                   </button>
                 ))}
@@ -294,13 +296,13 @@ function Tutor() {
             </div>
           )}
           {!loadingConv && msgs.map((m, i) => m.role === "user" ? (
-            <div key={i} className="ml-auto max-w-[85%] animate-fade-in rounded-2xl rounded-br-md bg-brand-700 px-4 py-2.5 text-sm text-white shadow-sm">
+            <div key={i} className="ml-auto max-w-[85%] animate-fade-in rounded-2xl rounded-br-md bg-brand-700 px-4 py-2.5 text-sm text-white shadow-card">
               <p className="whitespace-pre-wrap">{m.text}</p>
             </div>
           ) : (
             <div key={i} className="flex animate-fade-in gap-2">
               <span className="mt-1 flex h-8 w-8 shrink-0 items-center justify-center rounded-full bg-brand-100 text-brand-700"><SparklesIcon size={16} /></span>
-              <div className="min-w-0 max-w-[85%] space-y-3 rounded-2xl rounded-tl-md border border-slate-200 bg-white px-4 py-3 shadow-sm">
+              <div className="min-w-0 max-w-[85%] space-y-3 rounded-2xl rounded-tl-md border border-slate-200 bg-white px-4 py-3 shadow-card">
                 <Markdown variant="chat">{m.text}</Markdown>
                 {m.streaming ? (
                   <p className="flex items-center gap-1.5 text-xs text-slate-500" data-testid="tutor-writing">
@@ -336,8 +338,8 @@ function Tutor() {
 
         <ErrorText msg={err} />
         <form onSubmit={(e) => { e.preventDefault(); ask(q); }}
-          className="sticky bottom-[76px] z-10 -mx-4 bg-gradient-to-t from-slate-50 via-slate-50 to-slate-50/0 px-4 pb-2 pt-4 md:bottom-0">
-          <div className="flex items-end gap-2 rounded-2xl border border-slate-300 bg-white p-2 shadow-sm focus-within:border-brand-500 focus-within:ring-2 focus-within:ring-brand-100">
+          className="sticky bottom-[64px] z-10 -mx-4 bg-gradient-to-t from-paper via-paper to-paper/0 px-4 pb-2 pt-4 sm:-mx-6 sm:px-6 lg:bottom-0">
+          <div className="flex items-end gap-2 rounded-2xl border border-slate-300 bg-white p-2 shadow-card focus-within:border-brand-500 focus-within:ring-2 focus-within:ring-brand-100">
             <Textarea ref={box} rows={1} value={q} aria-label={t("tutorPlaceholder")} placeholder={t("tutorPlaceholder")}
               className="max-h-40 resize-none !border-0 px-2 py-2 focus:!ring-0"
               onChange={(e) => setQ(e.target.value)}

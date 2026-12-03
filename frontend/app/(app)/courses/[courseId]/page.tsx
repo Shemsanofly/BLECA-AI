@@ -7,9 +7,10 @@ import { api, post } from "@/lib/api";
 import { useT } from "@/lib/i18n";
 import type { Certificate, CourseDetail } from "@/lib/types";
 import { ArrowLeftIcon, CheckIcon, ChevronDownIcon, ClipboardIcon, TrophyIcon } from "@/components/icons";
+import { CourseCover } from "@/components/course-cover";
 import { Markdown } from "@/components/markdown-lazy";
 import { Confetti, usePrefersReducedMotion } from "@/components/celebrate";
-import { Alert, Badge, Button, ButtonLink, Card, EmptyState, ErrorText, PageSkeleton, ProgressBar } from "@/components/ui";
+import { Alert, Badge, Button, ButtonLink, Card, EmptyState, ErrorText, PageSkeleton, ProgressRing } from "@/components/ui";
 
 export default function CourseDetailPage() {
   const { t } = useT();
@@ -109,34 +110,32 @@ export default function CourseDetailPage() {
       {celebrate > 0 && <Confetti burstKey={celebrate} />}
       <p className="sr-only" role="status" aria-live="polite">{announcement}</p>
       {back}
-      <Card className="space-y-4">
-        <div className="flex flex-wrap items-start justify-between gap-3">
-          <div className="min-w-0">
+      <header className="overflow-hidden rounded-xl border border-slate-200 bg-white shadow-card">
+        <CourseCover title={course.title} className="h-24 sm:h-28" />
+        <div className="flex flex-col gap-5 p-5 sm:flex-row sm:items-center sm:p-6">
+          <div className="min-w-0 flex-1">
             <div className="mb-2 flex flex-wrap gap-2">
-              {course.level && <Badge>{course.level}</Badge>}
-              {courseDone && <Badge tone="green"><TrophyIcon size={14} />{t("courseCompleted")}</Badge>}
+              {course.level && <Badge dot={false} className="capitalize">{course.level}</Badge>}
+              {courseDone && <Badge tone="sun"><TrophyIcon size={12} />{t("courseCompleted")}</Badge>}
             </div>
-            <h1 className="text-xl font-bold tracking-tight sm:text-2xl">{course.title}</h1>
-            {course.description && <p className="mt-1 text-sm text-slate-600">{course.description}</p>}
+            <h1 className="font-display text-[28px] font-medium leading-tight text-slate-900 text-balance sm:text-[32px]">{course.title}</h1>
+            {course.description && <p className="mt-2 max-w-2xl text-[15px] leading-relaxed text-slate-600">{course.description}</p>}
+            {certCode && <ButtonLink href={`/certificates/${encodeURIComponent(certCode)}`} variant="outline" className="mt-4"><TrophyIcon size={18} />{t("viewCertificate")}</ButtonLink>}
+          </div>
+          <div className="flex items-center gap-4 border-t border-slate-100 pt-4 sm:flex-col sm:items-center sm:gap-2 sm:border-l sm:border-t-0 sm:pl-6 sm:pt-0">
+            <ProgressRing value={completedCount} max={lessonCount} label={t("progress")} />
+            <span className="text-xs tabular-nums text-slate-600">{t("courseProgress").replace("{done}", String(completedCount)).replace("{total}", String(lessonCount))}</span>
           </div>
         </div>
-        <div>
-          <div className="mb-1.5 flex justify-between text-xs text-slate-600">
-            <span>{t("progress")}</span>
-            <span>{t("courseProgress").replace("{done}", String(completedCount)).replace("{total}", String(lessonCount))}</span>
-          </div>
-          <ProgressBar value={completedCount} max={lessonCount} label={t("progress")} />
-        </div>
-        {certCode && <ButtonLink href={`/certificates/${encodeURIComponent(certCode)}`} variant="outline"><TrophyIcon size={18} />{t("viewCertificate")}</ButtonLink>}
-      </Card>
+      </header>
 
       <ErrorText msg={error} />
 
       {allLessonsDone && (
-        <Card className="flex animate-fade-in flex-col items-start gap-3 border-brand-200 bg-gradient-to-br from-brand-50 to-white sm:flex-row sm:items-center">
-          <span className="flex h-12 w-12 shrink-0 animate-pop items-center justify-center rounded-2xl bg-brand-700 text-white shadow-sm"><TrophyIcon size={24} /></span>
+        <Card className="flex animate-fade-in flex-col items-start gap-4 border-sun-200 bg-gradient-to-br from-sun-50 to-white sm:flex-row sm:items-center">
+          <span className="flex h-12 w-12 shrink-0 animate-pop items-center justify-center rounded-xl bg-sun-400 text-ink shadow-card"><TrophyIcon size={24} /></span>
           <div className="min-w-0 flex-1">
-            <p className="font-semibold text-slate-900">{t("allLessonsDoneTitle")}</p>
+            <p className="font-display text-lg font-medium text-slate-900">{t("allLessonsDoneTitle")}</p>
             <p className="text-sm text-slate-600">
               {courseDone ? t("allLessonsDoneComplete") : course.assessment && !course.assessment.passed ? t("allLessonsDoneQuiz") : t("allLessonsDoneWait")}
             </p>
@@ -155,25 +154,26 @@ export default function CourseDetailPage() {
             const open = !!openModules?.has(module.id);
             return (
               <details key={module.id} open={open} onToggle={(e) => setModuleOpen(module.id, e.currentTarget.open)}
-                className="group rounded-2xl border border-slate-200 bg-white shadow-sm">
-                <summary className="flex cursor-pointer items-center gap-3 rounded-2xl p-4 hover:bg-slate-50">
-                  <span className={`flex h-8 w-8 shrink-0 items-center justify-center rounded-full text-sm font-semibold transition-colors duration-300 ${done === module.lessons.length && done > 0 ? "bg-brand-700 text-white" : "bg-slate-100 text-slate-700"}`}>
+                className="group rounded-xl border border-slate-200 bg-white shadow-card transition-shadow open:shadow-lift">
+                <summary className="flex cursor-pointer items-center gap-3 rounded-xl p-4 transition-colors hover:bg-slate-50 sm:px-5">
+                  <span className={`flex h-8 w-8 shrink-0 items-center justify-center rounded-full text-sm font-semibold transition-colors duration-300 ${done === module.lessons.length && done > 0 ? "bg-brand-700 text-white" : "bg-slate-100 font-display text-slate-700"}`}>
                     {done === module.lessons.length && done > 0 ? <CheckIcon size={16} /> : mi + 1}
                   </span>
                   <span className="min-w-0 flex-1">
-                    <span className="block font-semibold">{module.title}</span>
+                    <span className="block font-semibold tracking-[-0.01em] text-slate-900">{module.title}</span>
                     <span className="block text-xs text-slate-500">{t("courseProgress").replace("{done}", String(done)).replace("{total}", String(module.lessons.length))}</span>
                   </span>
                   <ChevronDownIcon size={18} className="shrink-0 text-slate-400 transition-transform group-open:rotate-180" />
                 </summary>
-                <div className="space-y-3 border-t border-slate-100 p-4">
+                <div className="space-y-3 border-t border-slate-100 p-3 sm:p-4">
                   {module.lessons.map((lesson) => {
                     const isNext = nextLesson?.id === lesson.id;
                     return (
                       <article key={lesson.id} id={`lesson-${lesson.id}`}
-                        className={`scroll-mt-24 space-y-3 rounded-xl border p-4 transition-colors duration-500 ${isNext ? "border-brand-300 bg-brand-50/40" : "border-slate-200"}`}>
+                        className={`relative scroll-mt-24 space-y-4 rounded-lg border p-4 transition-colors duration-500 sm:p-6 ${isNext ? "border-brand-300 bg-brand-50/30 shadow-card" : "border-slate-200"}`}>
+                        {isNext && <span className="absolute -left-px bottom-4 top-4 w-[3px] rounded-r-full bg-brand-600" aria-hidden="true" />}
                         <div className="flex items-start justify-between gap-3">
-                          <h3 tabIndex={-1} className="rounded font-semibold">{lesson.title}</h3>
+                          <h3 tabIndex={-1} className="rounded font-display text-xl font-medium leading-snug text-slate-900">{lesson.title}</h3>
                           {lesson.completed_at
                             ? <Badge tone="green" className={justCompleted === lesson.id ? "animate-pop" : ""}><CheckIcon size={14} />{t("completed")}</Badge>
                             : isNext && <Badge tone="blue">{t("upNext")}</Badge>}
@@ -195,7 +195,7 @@ export default function CourseDetailPage() {
           })}
         </div>
 
-        <aside className="lg:sticky lg:top-20 lg:self-start">
+        <aside className="lg:sticky lg:top-24 lg:self-start">
           <Card className="space-y-3">
             <div className="flex items-center gap-2">
               <ClipboardIcon size={18} className="text-brand-700" />
@@ -204,8 +204,8 @@ export default function CourseDetailPage() {
             {course.assessment ? (
               <>
                 <dl className="grid grid-cols-2 gap-2 text-sm">
-                  <div className="rounded-xl bg-slate-50 p-3"><dt className="text-xs text-slate-500">{t("passMarkLabel")}</dt><dd className="font-semibold">{course.assessment.pass_mark}%</dd></div>
-                  <div className="rounded-xl bg-slate-50 p-3"><dt className="text-xs text-slate-500">{t("bestScoreLabel")}</dt><dd className="font-semibold">{course.assessment.best_score !== null ? `${Math.round(course.assessment.best_score)}%` : "—"}</dd></div>
+                  <div className="rounded-lg bg-slate-50 p-3"><dt className="text-xs text-slate-500">{t("passMarkLabel")}</dt><dd className="mt-1 font-display text-2xl font-medium tabular-nums">{course.assessment.pass_mark}%</dd></div>
+                  <div className="rounded-lg bg-slate-50 p-3"><dt className="text-xs text-slate-500">{t("bestScoreLabel")}</dt><dd className="mt-1 font-display text-2xl font-medium tabular-nums">{course.assessment.best_score !== null ? `${Math.round(course.assessment.best_score)}%` : "—"}</dd></div>
                 </dl>
                 {course.assessment.passed && <Alert tone="success">{t("assessmentPassed")}</Alert>}
                 {course.assessment.passed && !courseDone && <p className="text-xs text-slate-600">{t("completeLessonsForCourse")}</p>}

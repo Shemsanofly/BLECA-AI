@@ -7,11 +7,13 @@ import { useMe } from "@/lib/me";
 import { useT } from "@/lib/i18n";
 import type { Certificate } from "@/lib/types";
 import { TrophyIcon } from "@/components/icons";
-import { Badge, Button, Card, EmptyState, ErrorText, PageHeader, PageSkeleton, Toast } from "@/components/ui";
+import { Badge, Button, Card, EmptyState, ErrorText, PageHeader, PageSkeleton, Toast, BackLink } from "@/components/ui";
+import { useConfirm } from "@/components/confirm";
 
 export default function CertificatesAdminPage() {
   const me = useMe();
   const { t, lang } = useT();
+  const confirm = useConfirm();
   const [items, setItems] = useState<Certificate[] | null>(null);
   const [busy, setBusy] = useState<string | null>(null);
   const [err, setErr] = useState("");
@@ -22,7 +24,7 @@ export default function CertificatesAdminPage() {
 
   async function toggle(c: Certificate) {
     const revoking = c.status === "issued";
-    if (revoking && !window.confirm(t("revokeConfirm").replace("{code}", c.code))) return;
+    if (revoking && !(await confirm({ title: t("revokeConfirm").replace("{code}", c.code), destructive: true, confirmLabel: t("revoke") }))) return;
     setBusy(c.code); setErr("");
     try {
       const updated = await post<Certificate>(`/admin/certificates/${encodeURIComponent(c.code)}/${revoking ? "revoke" : "reinstate"}`);
@@ -35,12 +37,12 @@ export default function CertificatesAdminPage() {
   if (!me.roles.includes("admin")) return <Card><p className="text-sm">{t("managerNotAuthorized")}</p></Card>;
   return (
     <>
-      <Link href="/admin" className="text-sm font-medium text-slate-600 hover:text-brand-700">← {t("admin")}</Link>
+      <BackLink href="/admin">{t("admin")}</BackLink>
       <PageHeader title={t("certificates")} subtitle={t("certificatesIntro")} />
       <Toast msg={msg} onDone={clearMsg} />
       <ErrorText msg={err} />
       {items === null ? (!err && <PageSkeleton rows={2} />) : items.length === 0 ? <EmptyState icon={<TrophyIcon />} title={t("noCertificates")} /> : (
-        <div className="overflow-x-auto rounded-2xl border border-slate-200 bg-white shadow-sm">
+        <div className="overflow-x-auto rounded-xl border border-slate-200 bg-white shadow-card">
           <table className="w-full text-left text-sm">
             <thead className="bg-slate-50 text-xs uppercase tracking-wide text-slate-600">
               <tr><th scope="col" className="p-3">{t("learner")}</th><th scope="col" className="p-3">{t("course")}</th>

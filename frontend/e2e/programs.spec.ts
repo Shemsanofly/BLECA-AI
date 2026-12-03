@@ -1,10 +1,10 @@
-import { expect, logIn, test } from "./helpers";
+import { expect, logIn, test, confirmInApp } from "./helpers";
 
 test("staff grade a written answer from the review queue", async ({ page }) => {
   await logIn(page, "admin");
   await expect(page).toHaveURL(/\/dashboard$/);
   await page.goto("/admin");
-  await page.getByRole("link", { name: "Reviews" }).click();
+  await page.getByRole("main").getByRole("link", { name: /^Reviews/ }).click();
   await page.getByRole("link", { name: /Amina Juma/ }).click();
   await expect(page.getByText("It repeats code many times.")).toBeVisible();
   await expect(page.getByText("Runs a block of code repeatedly")).toBeVisible();
@@ -49,7 +49,7 @@ test("a learner opens their certificate and anyone can verify it", async ({ page
   await expect(page).toHaveURL(/\/dashboard$/);
   await page.getByRole("link", { name: /Web Development Basics.*Issued/ }).click();
   await expect(page.getByText("Certificate of completion")).toBeVisible();
-  await expect(page.getByText("Amina Juma")).toBeVisible();
+  await expect(page.getByRole("main").getByText("Amina Juma")).toBeVisible();
 
   await context.clearCookies();
   await page.goto("/verify");
@@ -65,6 +65,7 @@ test("an admin revokes a certificate and verification shows it", async ({ page }
   await expect(page).toHaveURL(/\/dashboard$/);
   await page.goto("/admin/certificates");
   await page.getByRole("button", { name: "Revoke" }).click();
+  await confirmInApp(page);
   await expect(page.getByText("Certificate revoked")).toBeVisible();
   await page.goto("/verify/BLECA-ABCD-EFGH-JKLM-NPQR");
   await expect(page.getByText(/has been revoked/)).toBeVisible();
