@@ -8,6 +8,7 @@ import { useT } from "@/lib/i18n";
 import type { Certificate, CourseDetail } from "@/lib/types";
 import { ArrowLeftIcon, CheckIcon, ChevronDownIcon, ClipboardIcon, TrophyIcon } from "@/components/icons";
 import { Markdown } from "@/components/markdown-lazy";
+import { Confetti, usePrefersReducedMotion } from "@/components/celebrate";
 import { Alert, Badge, Button, ButtonLink, Card, EmptyState, ErrorText, PageSkeleton, ProgressBar } from "@/components/ui";
 
 export default function CourseDetailPage() {
@@ -17,6 +18,13 @@ export default function CourseDetailPage() {
   const [error, setError] = useState("");
   const [busyLesson, setBusyLesson] = useState<string | null>(null);
   const [certCode, setCertCode] = useState<string | null>(null);
+  const [justCompleted, setJustCompleted] = useState<string | null>(null);
+  const [announcement, setAnnouncement] = useState("");
+  const [celebrate, setCelebrate] = useState(0);
+  // Which modules are expanded. Set once on first load (the module holding the next
+  // lesson), then only the learner closes them; advancing opens the next lesson's module.
+  const [openModules, setOpenModules] = useState<Set<string> | null>(null);
+  const reducedMotion = usePrefersReducedMotion();
 
   const load = useCallback(async () => {
     try {
@@ -28,6 +36,16 @@ export default function CourseDetailPage() {
   }, [params.courseId, t]);
 
   useEffect(() => { load(); }, [load]);
+  useEffect(() => {
+    if (!course || openModules) return;
+    const next = course.modules.find((m) => m.lessons.some((l) => !l.completed_at));
+    setOpenModules(new Set([(next || course.modules[0])?.id].filter(Boolean) as string[]));
+  }, [course, openModules]);
+  const setModuleOpen = (id: string, open: boolean) => setOpenModules((cur) => {
+    const set = new Set(cur || []);
+    if (open) set.add(id); else set.delete(id);
+    return set;
+  });
   const completed = course?.enrollment_status === "completed";
   useEffect(() => {
     if (!completed) return;
@@ -35,12 +53,35 @@ export default function CourseDetailPage() {
       .then((list) => setCertCode(list.find((c) => c.course_id === params.courseId)?.code || null)).catch(() => {});
   }, [completed, params.courseId]);
 
+  /** Bring the next lesson into view and move keyboard focus to its title. */
+  const goToLesson = useCallback((lessonId: string) => {
+    const article = document.getElementById(`lesson-${lessonId}`);
+    if (!article) return;
+    article.scrollIntoView({ behavior: reducedMotion ? "auto" : "smooth", block: "start" });
+    article.querySelector<HTMLElement>("h3")?.focus({ preventScroll: true });
+  }, [reducedMotion]);
+
+  // Optimistic: the lesson shows as complete at once, and goes back if saving fails.
   async function markComplete(lessonId: string) {
-    setBusyLesson(lessonId);
+    if (!course || busyLesson) return;
+    const before = course;
+    const now = new Date().toISOString();
+    const updated: CourseDetail = {
+      ...course,
+      modules: course.modules.map((m) => ({ ...m, lessons: m.lessons.map((l) => (l.id === lessonId ? { ...l, completed_at: now } : l)) })),
+    };
+    const next = updated.modules.flatMap((m) => m.lessons).find((l) => !l.completed_at);
+    const nextModule = next && updated.modules.find((m) => m.lessons.some((l) => l.id === next.id));
+    if (nextModule) setModuleOpen(nextModule.id, true);
+    setCourse(updated); setJustCompleted(lessonId); setBusyLesson(lessonId); setError("");
+    setAnnouncement(next ? t("lessonDoneNext").replace("{title}", next.title) : t("allLessonsDoneTitle"));
+    if (next) setTimeout(() => goToLesson(next.id), reducedMotion ? 0 : 450); // let the check mark land first
+    else setCelebrate((n) => n + 1);
     try {
       await post(`/courses/${encodeURIComponent(params.courseId)}/lessons/${encodeURIComponent(lessonId)}/complete`);
       await load();
     } catch (e: any) {
+      setCourse(before); setJustCompleted(null); setAnnouncement(""); setCelebrate(0);
       setError(e.message || t("progressSaveError"));
     } finally {
       setBusyLesson(null);
@@ -61,9 +102,12 @@ export default function CourseDetailPage() {
   const completedCount = allLessons.filter((l) => !!l.completed_at).length;
   const nextLesson = allLessons.find((l) => !l.completed_at);
   const courseDone = course.enrollment_status === "completed";
+  const allLessonsDone = lessonCount > 0 && completedCount === lessonCount;
 
   return (
     <div className="space-y-5">
+      {celebrate > 0 && <Confetti burstKey={celebrate} />}
+      <p className="sr-only" role="status" aria-live="polite">{announcement}</p>
       {back}
       <Card className="space-y-4">
         <div className="flex flex-wrap items-start justify-between gap-3">
@@ -88,17 +132,32 @@ export default function CourseDetailPage() {
 
       <ErrorText msg={error} />
 
+      {allLessonsDone && (
+        <Card className="flex animate-fade-in flex-col items-start gap-3 border-brand-200 bg-gradient-to-br from-brand-50 to-white sm:flex-row sm:items-center">
+          <span className="flex h-12 w-12 shrink-0 animate-pop items-center justify-center rounded-2xl bg-brand-700 text-white shadow-sm"><TrophyIcon size={24} /></span>
+          <div className="min-w-0 flex-1">
+            <p className="font-semibold text-slate-900">{t("allLessonsDoneTitle")}</p>
+            <p className="text-sm text-slate-600">
+              {courseDone ? t("allLessonsDoneComplete") : course.assessment && !course.assessment.passed ? t("allLessonsDoneQuiz") : t("allLessonsDoneWait")}
+            </p>
+          </div>
+          {courseDone && certCode
+            ? <ButtonLink href={`/certificates/${encodeURIComponent(certCode)}`}><TrophyIcon size={18} />{t("viewCertificate")}</ButtonLink>
+            : course.assessment && !course.assessment.passed && <ButtonLink href={`/courses/${encodeURIComponent(course.id)}/assessment`}>{t("takeAssessment")}</ButtonLink>}
+        </Card>
+      )}
+
       <div className="grid gap-5 lg:grid-cols-3">
         <div className="space-y-3 lg:col-span-2">
           {course.modules.length === 0 && <EmptyState title={t("noLessons")} />}
           {course.modules.map((module, mi) => {
             const done = module.lessons.filter((l) => !!l.completed_at).length;
-            const containsNext = !!nextLesson && module.lessons.some((l) => l.id === nextLesson.id);
-            const open = containsNext || (!nextLesson && mi === 0);
+            const open = !!openModules?.has(module.id);
             return (
-              <details key={module.id} open={open} className="group rounded-2xl border border-slate-200 bg-white shadow-sm">
+              <details key={module.id} open={open} onToggle={(e) => setModuleOpen(module.id, e.currentTarget.open)}
+                className="group rounded-2xl border border-slate-200 bg-white shadow-sm">
                 <summary className="flex cursor-pointer items-center gap-3 rounded-2xl p-4 hover:bg-slate-50">
-                  <span className={`flex h-8 w-8 shrink-0 items-center justify-center rounded-full text-sm font-semibold ${done === module.lessons.length && done > 0 ? "bg-brand-700 text-white" : "bg-slate-100 text-slate-700"}`}>
+                  <span className={`flex h-8 w-8 shrink-0 items-center justify-center rounded-full text-sm font-semibold transition-colors duration-300 ${done === module.lessons.length && done > 0 ? "bg-brand-700 text-white" : "bg-slate-100 text-slate-700"}`}>
                     {done === module.lessons.length && done > 0 ? <CheckIcon size={16} /> : mi + 1}
                   </span>
                   <span className="min-w-0 flex-1">
@@ -112,11 +171,11 @@ export default function CourseDetailPage() {
                     const isNext = nextLesson?.id === lesson.id;
                     return (
                       <article key={lesson.id} id={`lesson-${lesson.id}`}
-                        className={`space-y-3 rounded-xl border p-4 ${isNext ? "border-brand-300 bg-brand-50/40" : "border-slate-200"}`}>
+                        className={`scroll-mt-24 space-y-3 rounded-xl border p-4 transition-colors duration-500 ${isNext ? "border-brand-300 bg-brand-50/40" : "border-slate-200"}`}>
                         <div className="flex items-start justify-between gap-3">
-                          <h3 className="font-semibold">{lesson.title}</h3>
+                          <h3 tabIndex={-1} className="rounded font-semibold">{lesson.title}</h3>
                           {lesson.completed_at
-                            ? <Badge tone="green"><CheckIcon size={14} />{t("completed")}</Badge>
+                            ? <Badge tone="green" className={justCompleted === lesson.id ? "animate-pop" : ""}><CheckIcon size={14} />{t("completed")}</Badge>
                             : isNext && <Badge tone="blue">{t("upNext")}</Badge>}
                         </div>
                         {lesson.content

@@ -7,6 +7,7 @@ import { useT } from "@/lib/i18n";
 import type { AssessmentResult, Question } from "@/lib/types";
 import { ArrowLeftIcon, ClipboardIcon, TrophyIcon } from "./icons";
 import { Alert, Badge, Button, ButtonLink, Card, ErrorText, PageHeader, ProgressBar, Textarea } from "./ui";
+import { Confetti, useCountUp } from "./celebrate";
 
 type Answers = Record<string, string | string[]>;
 
@@ -14,12 +15,13 @@ const isAnswered = (v: string | string[] | undefined) => Array.isArray(v) ? v.le
 
 function ScoreRing({ score, passed }: { score: number; passed?: boolean | null }) {
   const pct = Math.max(0, Math.min(100, Math.round(score)));
+  const shown = useCountUp(pct); // the ring fills and the number counts up to the score
   const color = passed === false ? "#d97706" : "#059669";
   return (
-    <div className="relative mx-auto h-32 w-32" role="img" aria-label={`${pct}%`}>
-      <div className="h-full w-full rounded-full" style={{ background: `conic-gradient(${color} ${pct * 3.6}deg, #e2e8f0 0deg)` }} />
+    <div className="relative mx-auto h-32 w-32 animate-pop" role="img" aria-label={`${pct}%`}>
+      <div className="h-full w-full rounded-full" style={{ background: `conic-gradient(${color} ${shown * 3.6}deg, #e2e8f0 0deg)` }} />
       <div className="absolute inset-3 flex items-center justify-center rounded-full bg-white">
-        <span className="text-3xl font-bold text-slate-900">{pct}%</span>
+        <span className="text-3xl font-bold tabular-nums text-slate-900" aria-hidden="true">{Math.round(shown)}%</span>
       </div>
     </div>
   );
@@ -70,6 +72,7 @@ export function AssessmentForm({ courseId }: { courseId?: string }) {
 
   if (result && courseId) return (
     <>
+      {result.passed && <Confetti />}
       {back}
       <Card className="mx-auto max-w-xl space-y-4 text-center">
         <ScoreRing score={result.score} passed={result.passed} />

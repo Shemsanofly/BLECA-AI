@@ -4,7 +4,7 @@ import { usePathname, useRouter, useSearchParams } from "next/navigation";
 import { api, post } from "@/lib/api";
 import { useT } from "@/lib/i18n";
 import type { Course, TutorConversationDetail, TutorConversationSummary, TutorReply, TutorSource } from "@/lib/types";
-import { BookIcon, ChatIcon, ChevronDownIcon, ClipboardIcon, PlusIcon, SendIcon, SparklesIcon } from "@/components/icons";
+import { BookIcon, ChatIcon, CheckIcon, ChevronDownIcon, ClipboardIcon, PlusIcon, SendIcon, SparklesIcon } from "@/components/icons";
 import { Markdown } from "@/components/markdown-lazy";
 import { Badge, Button, ErrorText, Select, Skeleton, Spinner, Textarea } from "@/components/ui";
 
@@ -12,6 +12,26 @@ interface Msg { role: "user" | "assistant"; text: string; grounded?: boolean; ex
 
 export default function TutorPage() {
   return <Suspense fallback={null}><Tutor /></Suspense>;
+}
+
+function CopyAnswer({ text }: { text: string }) {
+  const { t } = useT();
+  const [copied, setCopied] = useState(false);
+  useEffect(() => {
+    if (!copied) return;
+    const timer = setTimeout(() => setCopied(false), 2000);
+    return () => clearTimeout(timer);
+  }, [copied]);
+  async function copy() {
+    try { await navigator.clipboard.writeText(text); setCopied(true); } catch { /* clipboard unavailable: do nothing */ }
+  }
+  return (
+    <button type="button" onClick={copy}
+      className={`inline-flex min-h-[32px] items-center gap-1 rounded-lg px-2 text-xs font-medium transition active:scale-95 ${copied ? "text-brand-700" : "text-slate-500 hover:bg-slate-100 hover:text-slate-800"}`}>
+      {copied ? <CheckIcon size={14} className="animate-pop" /> : <ClipboardIcon size={14} />}
+      <span aria-live="polite">{copied ? t("answerCopied") : t("copyAnswer")}</span>
+    </button>
+  );
 }
 
 function Sources({ sources }: { sources: TutorSource[] }) {
@@ -237,7 +257,7 @@ function Tutor() {
               <div className="mt-5 flex flex-wrap justify-center gap-2">
                 {suggestions.map((s) => (
                   <button key={s} type="button" onClick={() => ask(s)}
-                    className="rounded-full border border-slate-200 bg-white px-3 py-2 text-sm text-slate-700 shadow-sm hover:border-brand-300 hover:bg-brand-50">
+                    className="rounded-full border border-slate-200 bg-white px-3 py-2 text-sm text-slate-700 shadow-sm transition hover:-translate-y-0.5 hover:border-brand-300 hover:bg-brand-50 active:scale-95">
                     {s}
                   </button>
                 ))}
@@ -253,7 +273,10 @@ function Tutor() {
               <span className="mt-1 flex h-8 w-8 shrink-0 items-center justify-center rounded-full bg-brand-100 text-brand-700"><SparklesIcon size={16} /></span>
               <div className="min-w-0 max-w-[85%] space-y-3 rounded-2xl rounded-tl-md border border-slate-200 bg-white px-4 py-3 shadow-sm">
                 <Markdown variant="chat">{m.text}</Markdown>
-                <Badge tone={m.grounded ? "green" : "amber"}>{m.grounded ? t("fromMaterials") : t("generalGuidance")}</Badge>
+                <div className="flex flex-wrap items-center justify-between gap-2">
+                  <Badge tone={m.grounded ? "green" : "amber"}>{m.grounded ? t("fromMaterials") : t("generalGuidance")}</Badge>
+                  <CopyAnswer text={m.text} />
+                </div>
                 {m.exercise && (
                   <div className="rounded-xl border border-sky-100 bg-sky-50 p-3 text-sky-900">
                     <p className="mb-1 text-xs font-semibold uppercase tracking-wide">{t("practice")}</p>

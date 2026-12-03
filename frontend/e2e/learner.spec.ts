@@ -8,11 +8,29 @@ test.beforeEach(async ({ page }) => {
 test("resume a course from the dashboard and complete the next lesson", async ({ page }) => {
   await page.getByRole("link", { name: /Continue/ }).click();
   await expect(page).toHaveURL(/\/courses\/c1$/);
-  const lesson = page.locator("article", { hasText: "Up next" });
+  const lesson = page.locator("article", { has: page.getByRole("heading", { name: "Variables" }) });
+  await expect(lesson.getByText("Up next")).toBeVisible();
   await expect(lesson.getByRole("heading", { name: "Variables" })).toBeVisible();
   await expect(lesson.locator("pre code")).toContainText("age = 21"); // Markdown rendered
   await lesson.getByRole("button", { name: "Mark complete" }).click();
+  await expect(lesson.getByText("Completed")).toBeVisible();
   await expect(page.getByText("2 of 3 lessons").first()).toBeVisible();
+  // Completing a lesson moves on to the next one, opening its module and focusing its title.
+  await expect(page.getByRole("heading", { name: "Loops" })).toBeFocused();
+  await expect(page.getByRole("status").filter({ hasText: "Up next: Loops" })).toBeAttached();
+});
+
+test("finishing the last lesson celebrates and points to the course assessment", async ({ page }) => {
+  await page.goto("/courses/c1");
+  for (const title of ["Variables", "Loops"]) {
+    const lesson = page.locator("article", { has: page.getByRole("heading", { name: title }) });
+    await lesson.getByRole("button", { name: "Mark complete" }).click();
+    await expect(lesson.getByText("Completed")).toBeVisible();
+  }
+  await expect(page.getByRole("paragraph").filter({ hasText: "You've finished every lesson!" })).toBeVisible();
+  await expect(page.getByRole("status").filter({ hasText: "You've finished every lesson!" })).toBeAttached();
+  await page.getByRole("link", { name: "Take course assessment" }).first().click();
+  await expect(page).toHaveURL(/\/courses\/c1\/assessment$/);
 });
 
 test("enrol in a course from the catalogue", async ({ page }) => {
@@ -41,6 +59,9 @@ test("tutor answers cite sources, and history survives a reload", async ({ page 
   await expect(page.getByText("Python handbook")).toBeVisible();
   await expect(page.getByText("p. 4")).toBeVisible();
   await expect(page).toHaveURL(/\/tutor\?c=cv1$/);
+  await page.context().grantPermissions(["clipboard-read", "clipboard-write"]);
+  await page.getByRole("button", { name: "Copy answer" }).click();
+  await expect(page.getByRole("button", { name: "Copied" })).toBeVisible();
 
   await page.reload();
   await expect(page.getByText("What is a variable?").last()).toBeVisible();

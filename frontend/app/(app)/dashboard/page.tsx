@@ -105,7 +105,7 @@ export default function Dashboard() {
           {s.courses.length === 0 ? (
             <Card><p className="text-sm text-slate-600">{t("noEnrolledCourses")}</p></Card>
           ) : s.courses.map((course) => (
-            <Link key={course.id} href={`/courses/${course.id}`} className="block rounded-2xl border border-slate-200 bg-white p-4 shadow-sm transition hover:border-brand-300 hover:shadow">
+            <Link key={course.id} href={`/courses/${course.id}`} className="block rounded-2xl border border-slate-200 bg-white p-4 shadow-sm transition duration-200 hover:-translate-y-0.5 hover:border-brand-300 hover:shadow-md">
               <div className="flex items-center justify-between gap-3">
                 <p className="font-semibold text-slate-900">{course.title}</p>
                 <Badge tone={course.status === "completed" ? "green" : "amber"}>
@@ -177,7 +177,7 @@ export default function Dashboard() {
             )}
           </Card>
 
-          <Link href="/results" className="flex items-center gap-3 rounded-2xl border border-slate-200 bg-white p-4 shadow-sm hover:border-brand-300">
+          <Link href="/results" className="flex items-center gap-3 rounded-2xl border border-slate-200 bg-white p-4 shadow-sm transition duration-200 hover:-translate-y-0.5 hover:border-brand-300 hover:shadow-md">
             <ClipboardIcon className="shrink-0 text-brand-700" />
             <span className="flex-1 font-semibold">{t("myResults")}</span>
             <ChevronRightIcon size={18} className="shrink-0 text-slate-400" />
@@ -187,7 +187,7 @@ export default function Dashboard() {
           {certs.length === 0 ? <Card><p className="text-sm text-slate-600">{t("noCertificates")}</p></Card> : (
             <ul className="space-y-2">{certs.map((c) => (
               <li key={c.code}>
-                <Link href={`/certificates/${encodeURIComponent(c.code)}`} className="flex items-center gap-3 rounded-2xl border border-slate-200 bg-white p-4 shadow-sm hover:border-brand-300">
+                <Link href={`/certificates/${encodeURIComponent(c.code)}`} className="flex items-center gap-3 rounded-2xl border border-slate-200 bg-white p-4 shadow-sm transition duration-200 hover:-translate-y-0.5 hover:border-brand-300 hover:shadow-md">
                   <TrophyIcon className="shrink-0 text-brand-700" />
                   <span className="min-w-0 flex-1">
                     <span className="block truncate font-semibold">{c.course_title}</span>
