@@ -6,8 +6,8 @@ import { useMe } from "@/lib/me";
 import { useT } from "@/lib/i18n";
 import type { TranslationKey } from "@/lib/i18n";
 import type { CourseLesson, CourseModule, ManagedCourse } from "@/lib/types";
-import { Badge, BackLink, Button, Card, EmptyState, Field, Input, Label, PageHeader, Select, Skeleton, Spinner, Textarea, Toast } from "@/components/ui";
-import { BookIcon, CheckIcon, ChevronDownIcon, ClipboardIcon, InfoIcon, LayersIcon, LockIcon, PlusIcon, SearchIcon, SettingsIcon, TrashIcon, XIcon } from "@/components/icons";
+import { Badge, BackLink, Button, Card, EmptyState, Field, Input, Label, PageHeader, ProgressBar, Select, Skeleton, Spinner, Textarea, Toast } from "@/components/ui";
+import { AlertIcon, BookIcon, CheckIcon, ChevronDownIcon, ClipboardIcon, InfoIcon, LayersIcon, LockIcon, PlusIcon, SearchIcon, SettingsIcon, TrashIcon, XIcon } from "@/components/icons";
 import { CourseCover } from "@/components/course-cover";
 import { MarkdownEditor } from "@/components/markdown-editor";
 import { useConfirm } from "@/components/confirm";
@@ -34,6 +34,17 @@ function blankQuiz(): QuizDraft {
     correct_answer: "a",
   }] };
 }
+
+const MIN_OPTIONS = 2;
+const MAX_OPTIONS = 12; // the server accepts 2–12 options per question
+/** The first unused id from a, b, c… so new options read naturally in the saved quiz. */
+function nextOptionId(options: QuizOption[]): string {
+  const used = new Set(options.map((o) => o.id));
+  for (const id of "abcdefghijklmnopqrstuvwxyz") if (!used.has(id)) return id;
+  return `option-${Date.now()}`;
+}
+/** A multi-select question needs at least one correct option before it can be saved. */
+const missingCorrect = (q: QuizQuestionDraft) => q.type === "multi" && (!Array.isArray(q.correct_answer) || q.correct_answer.length === 0);
 
 const statusTone = (s: string) => (s === "published" ? "green" : s === "draft" ? "amber" : "slate");
 const lessonTotal = (c: Pick<ManagedCourse, "modules">) => (c.modules || []).reduce((n, m) => n + (m.lessons?.length || 0), 0);
@@ -99,6 +110,65 @@ function Panel({ id, icon, title, meta, aside, children, footer }: {
   );
 }
 
+type Check = { key: string; ok: boolean; required: boolean; label: string; detail?: string; section: SectionId };
+
+/** What a draft still needs before publishing. Required items mirror the server's rules. */
+function PublishChecklist({ checks }: { checks: Check[] }) {
+  const { t } = useT();
+  const [open, setOpen] = useState(() => checks.some((c) => !c.ok)); // starts collapsed once everything is done
+  const done = checks.filter((c) => c.ok).length;
+  const groups = [
+    { title: t("checklistRequired"), items: checks.filter((c) => c.required) },
+    { title: t("checklistRecommended"), items: checks.filter((c) => !c.required) },
+  ];
+  return (
+    <section aria-labelledby="publish-checklist-title" className="rounded-xl border border-slate-200 bg-slate-50/60">
+      <div className="flex flex-wrap items-center gap-x-4 gap-y-2 px-3 py-2.5 sm:px-4">
+        <h3 id="publish-checklist-title" className="mr-auto">
+          <button type="button" aria-expanded={open} aria-controls="publish-checklist-items" onClick={() => setOpen((o) => !o)}
+            className="-mx-1 flex min-h-[36px] items-center gap-2 rounded-md px-1 text-sm font-semibold text-slate-900">
+            <ChevronDownIcon size={16} className={`text-slate-500 transition-transform duration-200 ${open ? "" : "-rotate-90"}`} />
+            {t("publishChecklist")}
+          </button>
+        </h3>
+        <div className="flex items-center gap-3">
+          <span className="text-xs font-medium tabular-nums text-slate-600">{t("checklistProgress").replace("{done}", String(done)).replace("{total}", String(checks.length))}</span>
+          <ProgressBar value={done} max={checks.length} label={t("publishChecklist")} className="w-24" />
+        </div>
+      </div>
+      {open && (
+        <div id="publish-checklist-items" className="grid gap-4 border-t border-slate-200/80 px-3 py-3 sm:grid-cols-2 sm:px-4">
+          {groups.map((g) => (
+            <div key={g.title}>
+              <p className="mb-1.5 text-[11px] font-semibold uppercase tracking-wider text-slate-500">{g.title}</p>
+              <ul className="space-y-1">
+                {g.items.map((c) => (
+                  <li key={c.key} className="flex items-start gap-2.5 rounded-lg py-1.5">
+                    <span aria-hidden="true" className={`mt-0.5 flex h-5 w-5 shrink-0 items-center justify-center rounded-full ${c.ok ? "bg-brand-600 text-white" : c.required ? "bg-red-100 text-red-700" : "bg-sun-100 text-sun-800"}`}>
+                      {c.ok ? <CheckIcon size={12} /> : <AlertIcon size={13} />}
+                    </span>
+                    <div className="min-w-0 flex-1">
+                      <p className={`text-sm ${c.ok ? "text-slate-600" : "font-medium text-slate-900"}`}>
+                        <span className="sr-only">{c.ok ? t("checkDone") : t("checkTodo")}: </span>{c.label}
+                      </p>
+                      {!c.ok && c.detail && <p className="mt-0.5 text-xs leading-relaxed text-slate-600">{c.detail}</p>}
+                    </div>
+                    {!c.ok && (
+                      <a href={`#${c.section}`} className="-my-1 inline-flex min-h-[28px] shrink-0 items-center rounded-md px-2 text-xs font-semibold text-brand-700 underline-offset-2 hover:bg-brand-50 hover:underline">
+                        {t("checkFix")}<span className="sr-only">: {c.label}</span>
+                      </a>
+                    )}
+                  </li>
+                ))}
+              </ul>
+            </div>
+          ))}
+        </div>
+      )}
+    </section>
+  );
+}
+
 export default function CourseManagementPage() {
   const me = useMe();
   const { t } = useT();
@@ -118,6 +188,7 @@ export default function CourseManagementPage() {
   const [lessonDrafts, setLessonDrafts] = useState<Record<string, LessonDraft>>({});
   const [quizDraft, setQuizDraft] = useState<QuizDraft>(blankQuiz);
   const [quizDirty, setQuizDirty] = useState(false);
+  const [quizSaved, setQuizSaved] = useState(false);
   const [materialName, setMaterialName] = useState("");
   const [materialFile, setMaterialFile] = useState<File | null>(null);
   const [busy, setBusy] = useState<Set<string>>(new Set());
@@ -173,6 +244,7 @@ export default function CourseManagementPage() {
     setCourse(result);
     setEdits(noEdits()); setLessonDrafts({}); setModuleTitle(""); setQuizDirty(false);
     setActiveSection("course-details");
+    setQuizSaved(!!quiz);
     setQuizDraft(quiz ? {
       title: quiz.title, pass_mark: Number(quiz.pass_mark),
       questions: quiz.questions.map((q: any) => ({
@@ -277,6 +349,35 @@ export default function CourseManagementPage() {
   const clearModuleEdit = (mid: string) => setEdits((e) => { const modules = { ...e.modules }; delete modules[mid]; return { ...e, modules }; });
   const clearLessonEdit = (lid: string) => setEdits((e) => { const lessons = { ...e.lessons }; delete lessons[lid]; return { ...e, lessons }; });
 
+  const sectionDirty: Record<SectionId, boolean> = {
+    "course-details": !!edits.course,
+    "course-outline": Object.keys(edits.modules).length > 0 || Object.keys(edits.lessons).length > 0 || draftsDirty,
+    "course-assessment": quizDirty,
+    "course-materials": false,
+  };
+  // --- Publish checklist (judged on saved data, which is what gets published) ---
+  const names = (list: string[]) => list.length > 3 ? `${list.slice(0, 3).join(", ")} +${list.length - 3}` : list.join(", ");
+  const checks: Check[] = [];
+  if (course) {
+    const allLessons = course.modules.flatMap((m) => m.lessons);
+    const emptyModules = course.modules.filter((m) => m.lessons.length === 0).map((m) => m.title);
+    const emptyLessons = allLessons.filter((l) => !(l.content || "").trim()).map((l) => l.title);
+    const pendingMaterials = course.learning_materials.filter((m) => !m.is_approved || m.ingest_status === "failed").map((m) => m.title);
+    const dirtySection = SECTIONS.find((s) => sectionDirty[s]) || "course-details";
+    checks.push(
+      { key: "lesson", required: true, ok: allLessons.length > 0, label: t("checkHasLesson"), section: "course-outline" },
+      { key: "content", required: true, ok: emptyLessons.length < allLessons.length, label: t("checkHasContent"), section: "course-outline" },
+      { key: "saved", required: true, ok: !dirty, label: t("checkSaved"), detail: t("checkSavedHelp"), section: dirtySection },
+      { key: "assessment", required: false, ok: quizSaved, label: t("checkAssessment"), detail: t("checkAssessmentHelp"), section: "course-assessment" },
+      { key: "description", required: false, ok: !!(course.description || "").trim(), label: t("checkDescription"), detail: t("checkDescriptionHelp"), section: "course-details" },
+      { key: "modules", required: false, ok: emptyModules.length === 0, label: t("checkModulesFilled"), detail: t("emptyIn").replace("{names}", names(emptyModules)), section: "course-outline" },
+      { key: "lessons", required: false, ok: emptyLessons.length === 0, label: t("checkLessonsFilled"), detail: t("emptyIn").replace("{names}", names(emptyLessons)), section: "course-outline" },
+      { key: "materials", required: false, ok: course.learning_materials.length > 0 && pendingMaterials.length === 0, label: t("checkMaterials"),
+        detail: course.learning_materials.length === 0 ? t("checkMaterialsNone") : t("checkMaterialsPending").replace("{names}", names(pendingMaterials)), section: "course-materials" },
+    );
+  }
+  const publishBlocked = checks.some((c) => c.required && !c.ok);
+
   // --- Saves apply the change locally instead of reloading, so other unsaved edits stay put. ---
   const saveCourse = (e: React.FormEvent) => {
     e.preventDefault();
@@ -350,7 +451,9 @@ export default function CourseManagementPage() {
   };
   const setStatus = async (action: "publish" | "archive" | "restore") => {
     const confirmKey = { publish: "publishConfirm", archive: "archiveConfirm", restore: null }[action] as TranslationKey | null;
-    if (confirmKey && !(await confirm({ title: t(confirmKey), destructive: action === "archive" }))) return;
+    const warnings = action === "publish" ? checks.filter((c) => !c.required && !c.ok).length : 0;
+    const body = warnings ? t("publishWithWarnings").replace("{count}", String(warnings)) : undefined;
+    if (confirmKey && !(await confirm({ title: t(confirmKey), body, destructive: action === "archive" }))) return;
     const success = { publish: "coursePublished", archive: "courseArchived", restore: "courseRestored" }[action] as TranslationKey;
     act(`structure:${action}`, async () => {
       await post(`${base}/${action}`);
@@ -383,12 +486,24 @@ export default function CourseManagementPage() {
       await put(`${base}/assessment`, {
         ...quizDraft, questions: quizDraft.questions.map((q) => ({ ...q, points: Number(q.points) })),
       });
-      setQuizDirty(false);
+      setQuizDirty(false); setQuizSaved(true);
     }, "assessmentSaved");
   };
   const changeQuiz = (fn: (d: QuizDraft) => QuizDraft) => { setQuizDraft(fn); setQuizDirty(true); };
   const updateQuizQuestion = (index: number, changes: Partial<QuizQuestionDraft>) =>
     changeQuiz((d) => ({ ...d, questions: d.questions.map((q, i) => (i === index ? { ...q, ...changes } : q)) }));
+  const addOption = (index: number) => changeQuiz((d) => ({ ...d, questions: d.questions.map((q, i) => (i === index && q.options.length < MAX_OPTIONS
+    ? { ...q, options: [...q.options, { id: nextOptionId(q.options), text: "" }] } : q)) }));
+  /** Remove an option. If it was the single correct answer, the first remaining option becomes correct. */
+  const removeOption = (index: number, optionId: string) => changeQuiz((d) => ({ ...d, questions: d.questions.map((q, i) => {
+    if (i !== index || q.options.length <= MIN_OPTIONS) return q;
+    const options = q.options.filter((o) => o.id !== optionId);
+    const correct_answer = Array.isArray(q.correct_answer)
+      ? q.correct_answer.filter((x) => x !== optionId)
+      : q.correct_answer === optionId ? options[0].id : q.correct_answer;
+    return { ...q, options, correct_answer };
+  }) }));
+  const quizIncomplete = quizDraft.questions.some(missingCorrect);
 
   // --- Labels ---
   const plural = (n: number, one: TranslationKey, many: TranslationKey) => (n === 1 ? t(one) : t(many).replace("{count}", String(n)));
@@ -402,19 +517,13 @@ export default function CourseManagementPage() {
   const visibleCourses = courses.filter((c) => (statusFilter === "all" || c.status === statusFilter) && (!needle || c.title.toLowerCase().includes(needle)));
   const createOpen = showCreate || (loaded && courses.length === 0);
 
-  const sectionDirty: Record<SectionId, boolean> = {
-    "course-details": !!edits.course,
-    "course-outline": Object.keys(edits.modules).length > 0 || Object.keys(edits.lessons).length > 0 || draftsDirty,
-    "course-assessment": quizDirty,
-    "course-materials": false,
-  };
   const sectionLabel: Record<SectionId, string> = {
     "course-details": t("courseDetails"), "course-outline": t("modules"),
     "course-assessment": t("courseAssessment"), "course-materials": t("materials"),
   };
 
   const statusNote = course && (course.status === "published" ? t("publishedReadOnly")
-    : course.status === "archived" ? t("archivedHelp") : isAdmin ? t("onlyDraftPublish") : null);
+    : course.status === "archived" ? t("archivedHelp") : null);
 
   return (
     <div className="space-y-6">
@@ -526,13 +635,18 @@ export default function CourseManagementPage() {
                       </p>
                     </div>
                     {isAdmin && (
+                      <div className="flex flex-col gap-1.5 sm:items-end">
                       <div className="flex flex-wrap gap-2">
-                        {course.status === "draft" && <Button type="button" loading={isBusy("structure:publish")} disabled={structureBusy} onClick={() => setStatus("publish")}><CheckIcon size={16} />{t("publishCourse")}</Button>}
+                        {course.status === "draft" && <Button type="button" loading={isBusy("structure:publish")} disabled={structureBusy || publishBlocked}
+                          aria-describedby={publishBlocked ? "publish-blocked" : undefined} onClick={() => setStatus("publish")}><CheckIcon size={16} />{t("publishCourse")}</Button>}
                         {course.status === "archived" && <Button type="button" variant="outline" loading={isBusy("structure:restore")} disabled={structureBusy} onClick={() => setStatus("restore")}>{t("restoreCourse")}</Button>}
                         {course.status !== "archived" && <Button type="button" variant="danger" loading={isBusy("structure:archive")} disabled={structureBusy} onClick={() => setStatus("archive")}>{t("archiveCourse")}</Button>}
                       </div>
+                      {course.status === "draft" && publishBlocked && <p id="publish-blocked" className="text-xs text-slate-600">{t("publishBlocked")}</p>}
+                      </div>
                     )}
                   </div>
+                  {course.status === "draft" && <PublishChecklist checks={checks} />}
                   {statusNote && (
                     <p className="flex items-start gap-2.5 rounded-lg bg-slate-50 px-3 py-2.5 text-sm leading-relaxed text-slate-600 ring-1 ring-inset ring-slate-200/70">
                       <InfoIcon size={17} className="mt-0.5 shrink-0 text-slate-500" />{statusNote}
@@ -672,7 +786,7 @@ export default function CourseManagementPage() {
                 <Panel id="course-assessment" icon={<ClipboardIcon size={18} />} title={t("courseAssessment")}
                   meta={`${plural(quizDraft.questions.length, "questionsOne", "questionsMany")} · ${t("totalPoints").replace("{points}", String(totalPoints))}`}
                   aside={quizDirty && <DirtyBadge />}
-                  footer={editable && <Button loading={isBusy("quiz")} disabled={!quizDraft.title.trim()}>{t("saveAssessment")}</Button>}>
+                  footer={editable && <Button loading={isBusy("quiz")} disabled={!quizDraft.title.trim() || quizIncomplete}>{t("saveAssessment")}</Button>}>
                   <div className="space-y-5">
                     <p className="text-sm leading-relaxed text-slate-600">{t("assessmentAuthoringHelp")}</p>
                     <div className="grid gap-4 sm:grid-cols-[minmax(0,1fr)_11rem]">
@@ -726,9 +840,27 @@ export default function CourseManagementPage() {
                                       <span className={`hidden w-[4.5rem] shrink-0 items-center gap-1 text-xs font-semibold text-brand-700 sm:flex ${selected ? "" : "invisible"}`} aria-hidden="true">
                                         <CheckIcon size={14} />{t("correctTag")}
                                       </span>
+                                      {editable && question.options.length > MIN_OPTIONS && (
+                                        <button type="button" onClick={() => removeOption(questionIndex, option.id)}
+                                          aria-label={t("removeOption").replace("{number}", String(optionIndex + 1))} title={t("removeOption").replace("{number}", String(optionIndex + 1))}
+                                          className="flex h-9 w-9 shrink-0 items-center justify-center rounded-lg text-slate-500 transition-colors hover:bg-red-50 hover:text-red-700">
+                                          <XIcon size={16} />
+                                        </button>
+                                      )}
                                     </div>
                                   );
                                 })}
+                                {missingCorrect(question) && (
+                                  <p className="flex items-center gap-1.5 px-1 pt-1 text-xs font-medium text-red-700"><AlertIcon size={14} />{t("markOneCorrect")}</p>
+                                )}
+                                {editable && (
+                                  <div className="flex items-center justify-between gap-3 pt-1">
+                                    <Button type="button" variant="ghost" size="sm" className="!text-brand-700" disabled={question.options.length >= MAX_OPTIONS} onClick={() => addOption(questionIndex)}>
+                                      <PlusIcon size={15} />{t("addOption")}
+                                    </Button>
+                                    <span className="text-xs text-slate-500">{t("optionsRange")}</span>
+                                  </div>
+                                )}
                               </div>
                               <Field label={t("questionPoints")} className="max-w-[9rem]"><Input type="number" min={0.1} max={100} step={0.1} required disabled={!editable} value={question.points} onChange={(e) => updateQuizQuestion(questionIndex, { points: Number(e.target.value) })} /></Field>
                             </div>

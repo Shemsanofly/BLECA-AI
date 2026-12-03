@@ -68,3 +68,66 @@ test("archive a course and restore it as a draft", async ({ page }) => {
   await expect(page.getByText("Course restored as a draft")).toBeVisible();
   await expect(page.getByRole("button", { name: "Save course details" })).toBeVisible();
 });
+
+test("the publish checklist shows what's missing and blocks publishing unsaved edits", async ({ page }) => {
+  await page.goto("/admin/courses");
+  await page.getByRole("button", { name: /Data Basics/ }).click();
+  const checklist = page.getByRole("region", { name: "Ready to publish?" });
+  const item = (text: string) => checklist.getByRole("listitem").filter({ hasText: text });
+  await expect(item("Every module has lessons")).toContainText("Not done yet");
+  await expect(item("Every module has lessons")).toContainText("Missing in: Charts");
+  await expect(item("At least one lesson has content")).toContainText("Done");
+  const publish = page.getByRole("button", { name: "Publish course" });
+  await expect(publish).toBeEnabled();
+
+  // Unsaved edits would be lost on publishing, so they block it until saved.
+  await page.getByLabel("Course title", { exact: true }).fill("Data Basics 101");
+  await expect(item("All edits are saved")).toContainText("Not done yet");
+  await expect(publish).toBeDisabled();
+  await expect(page.getByText("Finish the items needed to publish first.")).toBeVisible();
+  await page.getByRole("button", { name: "Save course details" }).click();
+  await expect(page.getByText("Changes saved")).toBeVisible();
+  await expect(publish).toBeEnabled();
+
+  // Recommended items don't block, but the confirmation mentions them.
+  await publish.click();
+  await expect(page.getByRole("alertdialog")).toContainText("recommended items aren't done yet");
+  await confirmInApp(page);
+  await expect(page.getByText("Course published")).toBeVisible();
+  await expect(checklist).toHaveCount(0);
+});
+
+test("assessment questions can have between 2 and 12 options", async ({ page }) => {
+  await page.goto("/admin/courses");
+  await page.getByRole("button", { name: /Data Basics/ }).click();
+  const quiz = page.locator("#course-assessment");
+  const options = quiz.getByLabel(/^Option \d+$/);
+  await quiz.getByLabel("Assessment title").fill("Spreadsheet check");
+  await quiz.getByLabel("Question", { exact: true }).fill("Which symbol starts a formula?");
+
+  await quiz.getByRole("button", { name: "Add option" }).click();
+  await expect(options).toHaveCount(5);
+  for (const [i, text] of ["#", "=", "+", "$", "@"].entries()) await options.nth(i).fill(text);
+
+  // Removing the correct option moves the answer to the first remaining one.
+  await quiz.getByRole("button", { name: "Remove option 1" }).click();
+  await expect(options).toHaveCount(4);
+  await expect(options.first()).toHaveValue("=");
+  await expect(quiz.getByLabel("Mark correct answer").first()).toBeChecked();
+
+  // A multi-select question can't be saved without a correct answer.
+  await quiz.getByLabel("Question 1", { exact: true }).selectOption("multi");
+  await quiz.getByLabel("Mark correct answer").first().uncheck();
+  await expect(quiz.getByText("Mark at least one correct answer.")).toBeVisible();
+  await expect(quiz.getByRole("button", { name: "Save assessment" })).toBeDisabled();
+  await quiz.getByLabel("Mark correct answer").first().check();
+
+  const saved = page.waitForRequest((r) => r.url().endsWith("/admin/courses/ac1/assessment") && r.method() === "PUT");
+  await quiz.getByRole("button", { name: "Save assessment" }).click();
+  const body = (await saved).postDataJSON();
+  expect(body.questions[0].options.map((o: { text: string }) => o.text)).toEqual(["=", "+", "$", "@"]);
+  expect(body.questions[0].correct_answer).toEqual(["b"]);
+  await expect(page.getByText("Assessment saved")).toBeVisible();
+  await expect(page.getByRole("region", { name: "Ready to publish?" }).getByRole("listitem")
+    .filter({ hasText: "The course assessment is saved" })).toContainText("Done");
+});
