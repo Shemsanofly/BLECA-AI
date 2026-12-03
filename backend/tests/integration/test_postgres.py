@@ -143,6 +143,23 @@ def test_reorder_respects_unique_positions_and_delete_cascades(pg):
     assert db.table("lessons").select("id").eq("id", lesson).execute().data == []
 
 
+def test_publishing_needs_a_saved_course_quiz(pg):
+    from fastapi import HTTPException
+    from app.services import course_management as cm
+    db = pg["db"]
+    admin = _person(db, "Admin", ("admin",))
+    course = _course(db, status="draft", title="Data Basics")
+    module = cm.add_module(admin, {"admin"}, course, "Spreadsheets")["id"]
+    cm.add_lesson(admin, {"admin"}, course, module, "Cells", "A cell holds one value.")
+    with pytest.raises(HTTPException) as refused:
+        cm.publish_course(admin, course)
+    assert refused.value.status_code == 409 and "assessment" in refused.value.detail
+    cm.save_course_quiz(admin, {"admin"}, course, {"title": "Check", "pass_mark": 50, "questions": [
+        {"type": "mcq", "prompt": "What does a cell hold?", "options": [{"id": "a", "text": "One value"}, {"id": "b", "text": "A row"}],
+         "correct_answer": "a", "points": 1}]})
+    assert cm.publish_course(admin, course)["status"] == "published"
+
+
 # ---------- quizzes, completion and certificates ----------
 
 def test_quiz_pass_and_lessons_complete_the_course_and_issue_a_certificate(pg):

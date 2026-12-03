@@ -367,8 +367,8 @@ export default function CourseManagementPage() {
     checks.push(
       { key: "lesson", required: true, ok: allLessons.length > 0, label: t("checkHasLesson"), section: "course-outline" },
       { key: "content", required: true, ok: emptyLessons.length < allLessons.length, label: t("checkHasContent"), section: "course-outline" },
+      { key: "assessment", required: true, ok: quizSaved, label: t("checkAssessment"), detail: t("checkAssessmentHelp"), section: "course-assessment" },
       { key: "saved", required: true, ok: !dirty, label: t("checkSaved"), detail: t("checkSavedHelp"), section: dirtySection },
-      { key: "assessment", required: false, ok: quizSaved, label: t("checkAssessment"), detail: t("checkAssessmentHelp"), section: "course-assessment" },
       { key: "description", required: false, ok: !!(course.description || "").trim(), label: t("checkDescription"), detail: t("checkDescriptionHelp"), section: "course-details" },
       { key: "modules", required: false, ok: emptyModules.length === 0, label: t("checkModulesFilled"), detail: t("emptyIn").replace("{names}", names(emptyModules)), section: "course-outline" },
       { key: "lessons", required: false, ok: emptyLessons.length === 0, label: t("checkLessonsFilled"), detail: t("emptyIn").replace("{names}", names(emptyLessons)), section: "course-outline" },

@@ -54,6 +54,7 @@ function reset() {
       score: 25, pass_mark: null, passed: null, submitted_at: "2026-12-01T09:00:00Z", needs_review: true, reviewed_at: null,
       written: [{ prompt: "Explain what a loop does.", answer: "It repeats code many times.", max: 3, points: null, source: "pending", comment: null }] }],
     certificates: [{ code: "BLECA-ABCD-EFGH-JKLM-NPQR", status: "issued", issued_at: "2026-11-20T10:00:00Z", course_id: "c2", course_title: "Web Development Basics", learner_name: "Amina Juma" }],
+    adminQuiz: null,
     adminCourse: {
       id: "ac1", title: "Data Basics", description: "Draft course", level: "beginner", language: "en", status: "draft", created_by: null,
       modules: [
@@ -328,7 +329,10 @@ const server = http.createServer(async (req, res) => {
     if (req.method === "PATCH") Object.assign(ac, body);
     return send(200, ac);
   }
-  if (p === "/admin/courses/ac1/assessment") return send(200, null);
+  if (p === "/admin/courses/ac1/assessment") {
+    if (req.method === "PUT") db.adminQuiz = body;
+    return send(200, db.adminQuiz);
+  }
   if (p === "/admin/courses/ac1/modules/order") {
     ac.modules = body.ids.map((id, i) => ({ ...ac.modules.find((x) => x.id === id), position: i + 1 }));
     return send(200, { ok: true });
@@ -350,6 +354,8 @@ const server = http.createServer(async (req, res) => {
     return send(200, { ok: true });
   }
   if ((m = p.match(/^\/admin\/courses\/ac1\/(publish|archive|restore)$/))) {
+    if (m[1] === "publish" && !db.adminQuiz?.questions?.length)
+      return send(409, { detail: "A course needs a saved assessment with at least one question before publishing" });
     ac.status = { publish: "published", archive: "archived", restore: "draft" }[m[1]];
     return send(200, { id: ac.id, status: ac.status });
   }

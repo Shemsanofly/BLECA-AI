@@ -224,8 +224,11 @@ def publish_course(admin_id: str, course_id: str) -> dict:
     rows = (db.table("courses").select("modules(id,lessons(id,content))")
             .eq("id", course_id).limit(1).execute().data)
     tree = rows[0] if rows else {"modules": []}
+    quiz = (db.table("assessments").select("id,assessment_questions(id)").eq("course_id", course_id)
+            .eq("type", "quiz").limit(1).execute().data)
+    quiz_questions = len(quiz[0].get("assessment_questions") or []) if quiz else 0
     try:
-        validate_course_can_publish(tree)
+        validate_course_can_publish(tree, quiz_questions)
     except ValueError as exc:
         raise HTTPException(409, str(exc))
     db.table("courses").update({"status": "published"}).eq("id", course_id).execute()

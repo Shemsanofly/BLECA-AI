@@ -69,7 +69,7 @@ test("archive a course and restore it as a draft", async ({ page }) => {
   await expect(page.getByRole("button", { name: "Save course details" })).toBeVisible();
 });
 
-test("the publish checklist shows what's missing and blocks publishing unsaved edits", async ({ page }) => {
+test("the publish checklist shows what's missing and publishing needs a quiz and saved edits", async ({ page }) => {
   await page.goto("/admin/courses");
   await page.getByRole("button", { name: /Data Basics/ }).click();
   const checklist = page.getByRole("region", { name: "Ready to publish?" });
@@ -78,6 +78,17 @@ test("the publish checklist shows what's missing and blocks publishing unsaved e
   await expect(item("Every module has lessons")).toContainText("Missing in: Charts");
   await expect(item("At least one lesson has content")).toContainText("Done");
   const publish = page.getByRole("button", { name: "Publish course" });
+
+  // Learners can only complete a course by passing its quiz, so publishing needs one.
+  await expect(item("The course assessment is saved")).toContainText("Not done yet");
+  await expect(publish).toBeDisabled();
+  const quiz = page.locator("#course-assessment");
+  await quiz.getByLabel("Assessment title").fill("Spreadsheet check");
+  await quiz.getByLabel("Question", { exact: true }).fill("Which symbol starts a formula?");
+  for (const [i, text] of ["=", "#", "+", "$"].entries()) await quiz.getByLabel(`Option ${i + 1}`, { exact: true }).fill(text);
+  await quiz.getByRole("button", { name: "Save assessment" }).click();
+  await expect(page.getByText("Assessment saved")).toBeVisible();
+  await expect(item("The course assessment is saved")).toContainText("Done");
   await expect(publish).toBeEnabled();
 
   // Unsaved edits would be lost on publishing, so they block it until saved.

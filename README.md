@@ -32,7 +32,9 @@ an AI tutor. See [DEPLOY.md](DEPLOY.md) to get running and
   can be reordered and deleted while a course is a draft, and the editor warns
   before unsaved changes are lost.
 - Admins can publish, archive and restore courses, and find people by email or
-  name to add or remove their roles.
+  name to add or remove their roles. Publishing needs a lesson with content and a
+  saved course quiz, because learners complete a course by passing its quiz; the
+  editor shows a checklist of what is still missing.
 - Admins and instructors grade written assessment answers the AI could not mark.
 - Admins assign mentors to learners and can revoke certificates. Mentors keep a
   profile, see their mentees' progress, and log sessions.

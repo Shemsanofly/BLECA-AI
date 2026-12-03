@@ -13,13 +13,21 @@ def can_manage_course(course: dict, roles: set[str] | frozenset[str],
     )
 
 
-def validate_course_can_publish(course: dict) -> None:
+def validate_course_can_publish(course: dict, quiz_questions: int) -> None:
+    """Raise ValueError unless the course can be published.
+
+    A course quiz is required because learners only complete a course (and earn its
+    certificate) by finishing every lesson and passing the quiz, and a published
+    course can't be edited.
+    """
     modules = course.get("modules") or []
     lessons = [lesson for module in modules for lesson in (module.get("lessons") or [])]
     if not lessons:
         raise ValueError("A course needs at least one module and lesson before publishing")
     if not any((lesson.get("content") or "").strip() for lesson in lessons):
         raise ValueError("A course needs at least one lesson with content before publishing")
+    if quiz_questions < 1:
+        raise ValueError("A course needs a saved assessment with at least one question before publishing")
 
 
 def validate_pdf_upload(filename: str | None, content_type: str | None,
