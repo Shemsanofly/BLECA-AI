@@ -6,8 +6,8 @@ import { useMe } from "@/lib/me";
 import { useT } from "@/lib/i18n";
 import type { TranslationKey } from "@/lib/i18n";
 import type { CourseLesson, CourseModule, ManagedCourse } from "@/lib/types";
-import { Badge, BackLink, Button, Card, EmptyState, Field, Input, Label, PageHeader, ProgressBar, Select, Skeleton, Spinner, Textarea, Toast } from "@/components/ui";
-import { AlertIcon, BookIcon, CheckIcon, ChevronDownIcon, ClipboardIcon, InfoIcon, LayersIcon, LockIcon, PlusIcon, SearchIcon, SettingsIcon, TrashIcon, XIcon } from "@/components/icons";
+import { Badge, BackLink, Button, buttonClass, Card, EmptyState, Field, Input, Label, PageHeader, ProgressBar, Select, Skeleton, Spinner, Textarea, Toast } from "@/components/ui";
+import { AlertIcon, BookIcon, CheckIcon, ChevronDownIcon, EyeIcon, ClipboardIcon, InfoIcon, LayersIcon, LockIcon, PlusIcon, SearchIcon, SettingsIcon, TrashIcon, XIcon } from "@/components/icons";
 import { CourseCover } from "@/components/course-cover";
 import { MarkdownEditor } from "@/components/markdown-editor";
 import { useConfirm } from "@/components/confirm";
@@ -242,6 +242,8 @@ export default function CourseManagementPage() {
     ]);
     if (seq !== loadSeq.current) return;
     setCourse(result);
+    // Keep the open course in the address, so reloading or coming back from the preview reopens it.
+    window.history.replaceState(window.history.state, "", `/admin/courses?course=${encodeURIComponent(id)}`);
     setEdits(noEdits()); setLessonDrafts({}); setModuleTitle(""); setQuizDirty(false);
     setActiveSection("course-details");
     setQuizSaved(!!quiz);
@@ -255,6 +257,14 @@ export default function CourseManagementPage() {
   }, []);
 
   useEffect(() => { if (isStaff) loadCourses(); }, [isStaff, loadCourses]);
+  // Open the course named in the address (?course=…) once, e.g. when coming back from the preview.
+  const deepLinked = useRef(false);
+  useEffect(() => {
+    if (!isStaff || deepLinked.current) return;
+    deepLinked.current = true;
+    const wanted = new URLSearchParams(window.location.search).get("course");
+    if (wanted) openCourse(wanted).catch((e) => setError(e.message || t("courseLoadError")));
+  }, [isStaff, openCourse, t]);
 
   // Indexing runs in the background on the server. While any material is
   // processing, refresh just the materials list so other unsaved edits stay intact.
@@ -634,17 +644,21 @@ export default function CourseManagementPage() {
                         {courseSummary(course)} · {plural(quizDraft.questions.length, "questionsOne", "questionsMany")} · {t("materialsCount").replace("{count}", String(course.learning_materials.length))}
                       </p>
                     </div>
-                    {isAdmin && (
-                      <div className="flex flex-col gap-1.5 sm:items-end">
+                    <div className="flex flex-col gap-1.5 sm:items-end">
                       <div className="flex flex-wrap gap-2">
+                        {/* A new tab, so unsaved edits here stay open while you look. */}
+                        <a href={`/admin/courses/${encodeURIComponent(course.id)}/preview`} target="_blank" rel="noopener" className={buttonClass("outline")}>
+                          <EyeIcon size={16} />{t("previewAsLearner")}<span className="sr-only"> {t("opensInNewTab")}</span>
+                        </a>
+                        {isAdmin && <>
                         {course.status === "draft" && <Button type="button" loading={isBusy("structure:publish")} disabled={structureBusy || publishBlocked}
                           aria-describedby={publishBlocked ? "publish-blocked" : undefined} onClick={() => setStatus("publish")}><CheckIcon size={16} />{t("publishCourse")}</Button>}
                         {course.status === "archived" && <Button type="button" variant="outline" loading={isBusy("structure:restore")} disabled={structureBusy} onClick={() => setStatus("restore")}>{t("restoreCourse")}</Button>}
                         {course.status !== "archived" && <Button type="button" variant="danger" loading={isBusy("structure:archive")} disabled={structureBusy} onClick={() => setStatus("archive")}>{t("archiveCourse")}</Button>}
+                        </>}
                       </div>
-                      {course.status === "draft" && publishBlocked && <p id="publish-blocked" className="text-xs text-slate-600">{t("publishBlocked")}</p>}
-                      </div>
-                    )}
+                      {isAdmin && course.status === "draft" && publishBlocked && <p id="publish-blocked" className="text-xs text-slate-600">{t("publishBlocked")}</p>}
+                    </div>
                   </div>
                   {course.status === "draft" && <PublishChecklist checks={checks} />}
                   {statusNote && (

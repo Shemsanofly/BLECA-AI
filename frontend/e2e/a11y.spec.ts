@@ -57,6 +57,9 @@ test("staff and mentor pages", async ({ page, context }) => {
   await page.getByRole("button", { name: /Data Basics/ }).click();
   await expect(page.getByLabel("Module title", { exact: true }).first()).toBeVisible();
   await audit(page, "course editor");
+  await page.goto("/admin/courses/ac1/preview");
+  await expect(page.getByText("Learner preview")).toBeVisible();
+  await audit(page, "learner preview");
 
   await context.clearCookies();
   await logIn(page, "mentor");

@@ -30,7 +30,8 @@ an AI tutor. See [DEPLOY.md](DEPLOY.md) to get running and
 - Instructors and admins can author draft courses, modules, lessons (with a
   Markdown preview), course quizzes, and upload course PDFs. Modules and lessons
   can be reordered and deleted while a course is a draft, and the editor warns
-  before unsaved changes are lost.
+  before unsaved changes are lost. "Preview as learner" opens the saved course in the
+  learner layout, with the quiz marked on the spot, without recording progress.
 - Admins can publish, archive and restore courses, and find people by email or
   name to add or remove their roles. Publishing needs a lesson with content and a
   saved course quiz, because learners complete a course by passing its quiz; the

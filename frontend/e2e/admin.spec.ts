@@ -142,3 +142,44 @@ test("assessment questions can have between 2 and 12 options", async ({ page }) 
   await expect(page.getByRole("region", { name: "Ready to publish?" }).getByRole("listitem")
     .filter({ hasText: "The course assessment is saved" })).toContainText("Done");
 });
+
+test("preview a course as a learner, including the quiz, without saving anything", async ({ page, context }) => {
+  await page.goto("/admin/courses");
+  await page.getByRole("button", { name: /Data Basics/ }).click();
+  const quiz = page.locator("#course-assessment");
+  await quiz.getByLabel("Assessment title").fill("Spreadsheet check");
+  await quiz.getByLabel("Question", { exact: true }).fill("Which symbol starts a formula?");
+  for (const [i, text] of ["=", "#", "+", "$"].entries()) await quiz.getByLabel(`Option ${i + 1}`, { exact: true }).fill(text);
+  await quiz.getByRole("button", { name: "Save assessment" }).click();
+  await expect(page.getByText("Assessment saved")).toBeVisible();
+
+  // The preview opens in a new tab, so the editor stays as it was.
+  const [preview] = await Promise.all([context.waitForEvent("page"), page.getByRole("link", { name: /Preview as learner/ }).click()]);
+  await expect(preview.getByText("Learner preview")).toBeVisible();
+  await expect(preview.getByRole("heading", { level: 1, name: "Data Basics" })).toBeVisible();
+  await expect(preview.getByText("A cell holds one value.")).toBeVisible();
+
+  // Marking lessons complete only changes the preview: nothing is sent to the server.
+  let completions = 0;
+  preview.on("request", (r) => { if (r.url().includes("/complete")) completions++; });
+  await preview.getByRole("button", { name: "Mark complete" }).first().click();
+  await expect(preview.getByText("1 of 2 lessons").first()).toBeVisible();
+
+  // The quiz is marked on the spot against the saved answers.
+  const quizPreview = preview.getByRole("region", { name: "Spreadsheet check" });
+  await quizPreview.getByLabel("#").check();
+  await quizPreview.getByRole("button", { name: "Check answers" }).click();
+  await expect(quizPreview.getByText("would not pass")).toBeVisible();
+  await expect(quizPreview.getByText("Incorrect")).toBeVisible();
+  await quizPreview.getByRole("button", { name: "Try again" }).click();
+  await quizPreview.getByLabel("=").check();
+  await quizPreview.getByRole("button", { name: "Check answers" }).click();
+  await expect(quizPreview.getByText("You scored 100%")).toBeVisible();
+  await expect(quizPreview.getByText("would pass")).toBeVisible();
+  expect(completions).toBe(0);
+
+  // Back to the editor reopens the same course.
+  await preview.getByRole("link", { name: "Back to editor" }).click();
+  await expect(preview).toHaveURL(/\/admin\/courses\?course=ac1$/);
+  await expect(preview.getByLabel("Module title", { exact: true }).first()).toHaveValue("Spreadsheets");
+});

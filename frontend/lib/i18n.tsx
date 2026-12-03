@@ -300,6 +300,21 @@ const en = {
   emptyIn: "Missing in: {names}",
   publishWithWarnings: "{count} recommended items aren't done yet. You can still publish now.",
   publishBlocked: "Finish the items needed to publish first.",
+  previewAsLearner: "Preview as learner",
+  opensInNewTab: "(opens in a new tab)",
+  learnerPreview: "Learner preview",
+  previewBanner: "This is how learners see the saved version of this course. Nothing you do here is saved.",
+  backToEditor: "Back to editor",
+  tryQuiz: "Try the quiz",
+  checkAnswers: "Check answers",
+  previewScore: "You scored {score}%",
+  previewWouldPass: "A learner with these answers would pass (pass mark {mark}%).",
+  previewWouldFail: "A learner with these answers would not pass (pass mark {mark}%).",
+  answerWrong: "Incorrect",
+  correctAnswerIs: "Correct answer",
+  noQuizYet: "No assessment has been saved for this course yet.",
+  questionsInQuiz: "{questions} · pass mark {mark}%",
+  resetPreview: "Start over",
 } as const;
 
 type Dictionary = Record<keyof typeof en, string>;
@@ -602,6 +617,21 @@ const sw: Dictionary = {
   emptyIn: "Hazipo katika: {names}",
   publishWithWarnings: "Vipengele {count} vinavyopendekezwa bado havijakamilika. Bado unaweza kuchapisha sasa.",
   publishBlocked: "Kamilisha kwanza vipengele vinavyohitajika ili kuchapisha.",
+  previewAsLearner: "Hakiki kama mwanafunzi",
+  opensInNewTab: "(hufunguka kwenye kichupo kipya)",
+  learnerPreview: "Muonekano wa mwanafunzi",
+  previewBanner: "Hivi ndivyo wanafunzi wanavyoona toleo lililohifadhiwa la kozi hii. Hakuna unachofanya hapa kinachohifadhiwa.",
+  backToEditor: "Rudi kwenye kihariri",
+  tryQuiz: "Jaribu tathmini",
+  checkAnswers: "Kagua majibu",
+  previewScore: "Umepata {score}%",
+  previewWouldPass: "Mwanafunzi mwenye majibu haya angefaulu (alama ya kufaulu {mark}%).",
+  previewWouldFail: "Mwanafunzi mwenye majibu haya asingefaulu (alama ya kufaulu {mark}%).",
+  answerWrong: "Si sahihi",
+  correctAnswerIs: "Jibu sahihi",
+  noQuizYet: "Bado hakuna tathmini iliyohifadhiwa kwa kozi hii.",
+  questionsInQuiz: "{questions} · alama ya kufaulu {mark}%",
+  resetPreview: "Anza upya",
 };
 
 type Lang = "en" | "sw";
