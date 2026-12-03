@@ -1,14 +1,14 @@
 "use client";
 
 import { useCallback, useEffect, useRef, useState } from "react";
-import Link from "next/link";
 import { api, patch, post, put } from "@/lib/api";
 import { useMe } from "@/lib/me";
 import { useT } from "@/lib/i18n";
 import type { TranslationKey } from "@/lib/i18n";
 import type { CourseLesson, CourseModule, ManagedCourse } from "@/lib/types";
-import { Badge, Button, Card, Field, Input, Label, PageHeader, Select, Textarea, Toast, BackLink } from "@/components/ui";
-import { CheckIcon, ChevronDownIcon, PlusIcon } from "@/components/icons";
+import { Badge, BackLink, Button, Card, EmptyState, Field, Input, Label, PageHeader, Select, Skeleton, Spinner, Textarea, Toast } from "@/components/ui";
+import { BookIcon, CheckIcon, ChevronDownIcon, ClipboardIcon, InfoIcon, LayersIcon, LockIcon, PlusIcon, SearchIcon, SettingsIcon, TrashIcon, XIcon } from "@/components/icons";
+import { CourseCover } from "@/components/course-cover";
 import { MarkdownEditor } from "@/components/markdown-editor";
 import { useConfirm } from "@/components/confirm";
 
@@ -17,6 +17,7 @@ type QuizOption = { id: string; text: string };
 type QuizQuestionDraft = { type: "mcq" | "multi"; prompt: string; options: QuizOption[]; correct_answer: string | string[]; points: number };
 type QuizDraft = { title: string; pass_mark: number; questions: QuizQuestionDraft[] };
 type CourseFields = Pick<ManagedCourse, "title" | "description" | "level" | "language">;
+type StatusFilter = "all" | ManagedCourse["status"];
 
 /** Unsaved edits, kept apart from server data so saving or reloading one item never discards another's edits. */
 type Edits = {
@@ -35,6 +36,11 @@ function blankQuiz(): QuizDraft {
 }
 
 const statusTone = (s: string) => (s === "published" ? "green" : s === "draft" ? "amber" : "slate");
+const lessonTotal = (c: Pick<ManagedCourse, "modules">) => (c.modules || []).reduce((n, m) => n + (m.lessons?.length || 0), 0);
+
+/** The editor's four parts, in page order. Also drives the section tabs. */
+const SECTIONS = ["course-details", "course-outline", "course-assessment", "course-materials"] as const;
+type SectionId = typeof SECTIONS[number];
 
 function move<T>(list: T[], index: number, delta: number): T[] {
   const next = [...list];
@@ -43,16 +49,12 @@ function move<T>(list: T[], index: number, delta: number): T[] {
   return next;
 }
 
-function TrashIcon() {
-  return <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true"><path d="M4 7h16M10 11v6M14 11v6M6 7l1 13h10l1-13M9 7V4h6v3" /></svg>;
-}
-
 /** Up / down / delete controls shared by modules and lessons. */
 function ItemControls({ index, count, disabled, onMove, onDelete, deleteLabel }: {
   index: number; count: number; disabled: boolean; onMove: (delta: number) => void; onDelete: () => void; deleteLabel: string;
 }) {
   const { t } = useT();
-  const btn = "flex h-9 w-9 items-center justify-center rounded-lg text-slate-500 hover:bg-slate-100 hover:text-slate-900 disabled:opacity-30 disabled:hover:bg-transparent";
+  const btn = "flex h-9 w-9 items-center justify-center rounded-lg text-slate-500 transition-colors hover:bg-slate-900/5 hover:text-slate-900 disabled:opacity-30 disabled:hover:bg-transparent";
   return (
     <div className="flex shrink-0 items-center">
       <button type="button" className={btn} aria-label={t("moveUp")} title={t("moveUp")} disabled={disabled || index === 0} onClick={() => onMove(-1)}>
@@ -62,16 +64,40 @@ function ItemControls({ index, count, disabled, onMove, onDelete, deleteLabel }:
         <ChevronDownIcon size={18} />
       </button>
       <button type="button" className={`${btn} hover:!bg-red-50 hover:!text-red-700`} aria-label={deleteLabel} title={deleteLabel} disabled={disabled} onClick={onDelete}>
-        <TrashIcon />
+        <TrashIcon size={16} />
       </button>
     </div>
   );
 }
 
-const DirtyBadge = () => {
+/** "Unsaved changes" pill. `compact` shows only the dot on phones, where the row is narrow. */
+const DirtyBadge = ({ compact = false }: { compact?: boolean }) => {
   const { t } = useT();
-  return <Badge tone="amber">{t("unsavedChanges")}</Badge>;
+  return <Badge tone="amber" className={compact ? "max-sm:gap-0 max-sm:px-1.5 max-sm:py-1.5" : ""}><span className={compact ? "max-sm:sr-only" : ""}>{t("unsavedChanges")}</span></Badge>;
 };
+
+/** One of the editor's white panels, with an icon, a heading and an optional summary line. */
+function Panel({ id, icon, title, meta, aside, children, footer }: {
+  id: SectionId; icon: React.ReactNode; title: React.ReactNode; meta?: React.ReactNode; aside?: React.ReactNode;
+  children: React.ReactNode; footer?: React.ReactNode;
+}) {
+  return (
+    <section id={id} aria-labelledby={`${id}-title`} className="scroll-mt-32 rounded-xl border border-slate-200 bg-white shadow-card sm:scroll-mt-36">
+      <div className="flex flex-wrap items-center justify-between gap-3 border-b border-slate-100 px-4 py-3.5 sm:px-5">
+        <div className="flex min-w-0 items-center gap-3">
+          <span className="flex h-9 w-9 shrink-0 items-center justify-center rounded-lg bg-brand-50 text-brand-700 ring-1 ring-inset ring-brand-100" aria-hidden="true">{icon}</span>
+          <div className="min-w-0">
+            <h2 id={`${id}-title`} className="text-[15px] font-semibold tracking-[-0.01em] text-slate-900">{title}</h2>
+            {meta && <p className="text-xs text-slate-500">{meta}</p>}
+          </div>
+        </div>
+        {aside}
+      </div>
+      <div className="p-4 sm:p-5">{children}</div>
+      {footer && <div className="flex flex-wrap items-center justify-end gap-2 rounded-b-xl border-t border-slate-100 bg-slate-50/70 px-4 py-3 sm:px-5">{footer}</div>}
+    </section>
+  );
+}
 
 export default function CourseManagementPage() {
   const me = useMe();
@@ -80,10 +106,14 @@ export default function CourseManagementPage() {
   const isAdmin = me.roles.includes("admin");
   const isStaff = isAdmin || me.roles.includes("instructor");
   const [courses, setCourses] = useState<ManagedCourse[]>([]);
+  const [loaded, setLoaded] = useState(false);
   const [course, setCourse] = useState<ManagedCourse | null>(null);
   const [edits, setEdits] = useState<Edits>(noEdits);
+  const [showCreate, setShowCreate] = useState(false);
   const [createTitle, setCreateTitle] = useState("");
   const [createDescription, setCreateDescription] = useState("");
+  const [query, setQuery] = useState("");
+  const [statusFilter, setStatusFilter] = useState<StatusFilter>("all");
   const [moduleTitle, setModuleTitle] = useState("");
   const [lessonDrafts, setLessonDrafts] = useState<Record<string, LessonDraft>>({});
   const [quizDraft, setQuizDraft] = useState<QuizDraft>(blankQuiz);
@@ -93,12 +123,14 @@ export default function CourseManagementPage() {
   const [busy, setBusy] = useState<Set<string>>(new Set());
   const [error, setError] = useState("");
   const [message, setMessage] = useState("");
+  const [activeSection, setActiveSection] = useState<SectionId>("course-details");
   const loadSeq = useRef(0);
+  const workspaceRef = useRef<HTMLDivElement>(null);
   const clearMessage = useCallback(() => setMessage(""), []);
   const clearError = useCallback(() => setError(""), []);
 
-  const dirty = !!edits.course || Object.keys(edits.modules).length > 0 || Object.keys(edits.lessons).length > 0 || quizDirty
-    || Object.values(lessonDrafts).some((d) => d.title.trim() || d.content.trim()) || !!moduleTitle.trim();
+  const draftsDirty = Object.values(lessonDrafts).some((d) => d.title.trim() || d.content.trim()) || !!moduleTitle.trim();
+  const dirty = !!edits.course || Object.keys(edits.modules).length > 0 || Object.keys(edits.lessons).length > 0 || quizDirty || draftsDirty;
 
   // Warn before leaving with unsaved work: closing the tab, reloading, or following an in-app link.
   useEffect(() => {
@@ -107,7 +139,10 @@ export default function CourseManagementPage() {
     const onClick = (e: MouseEvent) => {
       const a = (e.target as HTMLElement).closest("a");
       if (!a || a.target === "_blank" || e.metaKey || e.ctrlKey || e.shiftKey || e.button !== 0) return;
-      if (new URL(a.href, location.href).origin !== location.origin) return;
+      const url = new URL(a.href, location.href);
+      if (url.origin !== location.origin) return;
+      // Jumping to a section of this page doesn't leave it.
+      if (url.hash && url.pathname === location.pathname && url.search === location.search) return;
       if (!window.confirm(t("unsavedLeave"))) { e.preventDefault(); e.stopPropagation(); }
     };
     window.addEventListener("beforeunload", onBeforeUnload);
@@ -118,6 +153,7 @@ export default function CourseManagementPage() {
   const loadCourses = useCallback(async () => {
     try { setCourses(await api<ManagedCourse[]>("/admin/courses")); }
     catch (e: any) { setError(e.message); }
+    finally { setLoaded(true); }
   }, []);
 
   /** Reload one course. Only the most recent request is applied, so a slow response can't show stale data. */
@@ -136,6 +172,7 @@ export default function CourseManagementPage() {
     if (seq !== loadSeq.current) return;
     setCourse(result);
     setEdits(noEdits()); setLessonDrafts({}); setModuleTitle(""); setQuizDirty(false);
+    setActiveSection("course-details");
     setQuizDraft(quiz ? {
       title: quiz.title, pass_mark: Number(quiz.pass_mark),
       questions: quiz.questions.map((q: any) => ({
@@ -165,14 +202,27 @@ export default function CourseManagementPage() {
     return () => clearInterval(timer);
   }, [courseId, indexing]);
 
+  // Highlight the section tab for the part of the editor being read.
+  useEffect(() => {
+    if (!courseId || !("IntersectionObserver" in window)) return;
+    const io = new IntersectionObserver((entries) => {
+      const top = entries.filter((e) => e.isIntersecting).sort((a, b) => a.boundingClientRect.top - b.boundingClientRect.top)[0];
+      if (top) setActiveSection(top.target.id as SectionId);
+    }, { rootMargin: "-150px 0px -55% 0px" });
+    SECTIONS.forEach((s) => { const el = document.getElementById(s); if (el) io.observe(el); });
+    return () => io.disconnect();
+  }, [courseId]);
+
   /** Run an action, showing a spinner only on the control identified by `key`. */
   async function act(key: string, fn: () => Promise<void>, success?: TranslationKey) {
     setBusy((b) => new Set(b).add(key)); setError("");
     try {
       await fn();
       if (success) setMessage(t(success));
+      return true;
     } catch (e: any) {
       setError(e.message || t("somethingWrong"));
+      return false;
     } finally {
       setBusy((b) => { const n = new Set(b); n.delete(key); return n; });
     }
@@ -184,7 +234,12 @@ export default function CourseManagementPage() {
   async function selectCourse(id: string) {
     if (id === course?.id) return;
     if (dirty && !(await confirm({ title: t("unsavedLeave"), destructive: true }))) return;
-    act(`open:${id}`, () => openCourse(id));
+    const ok = await act(`open:${id}`, () => openCourse(id));
+    // On narrow screens the editor sits below the list: bring it into view.
+    if (ok && window.matchMedia("(max-width: 1023px)").matches) {
+      const smooth = !window.matchMedia("(prefers-reduced-motion: reduce)").matches;
+      workspaceRef.current?.scrollIntoView({ behavior: smooth ? "smooth" : "auto", block: "start" });
+    }
   }
 
   async function createCourse(e: React.FormEvent) {
@@ -194,9 +249,15 @@ export default function CourseManagementPage() {
       const created = await post<{ id: string }>("/admin/courses", {
         title: createTitle, description: createDescription, level: "beginner", language: "en",
       });
-      setCreateTitle(""); setCreateDescription("");
+      setCreateTitle(""); setCreateDescription(""); setShowCreate(false);
       await Promise.all([loadCourses(), openCourse(created.id)]);
     }, "courseCreated");
+  }
+
+  const focusCreateTitle = () => document.getElementById("create-course-title")?.focus();
+  function toggleCreate() {
+    setShowCreate((open) => !open);
+    requestAnimationFrame(() => focusCreateTitle());
   }
 
   if (!isStaff) return <Card><p className="text-sm">{t("managerNotAuthorized")}</p></Card>;
@@ -300,13 +361,14 @@ export default function CourseManagementPage() {
   const uploadMaterial = (e: React.FormEvent) => {
     e.preventDefault();
     if (!materialFile) return;
+    const form = e.target as HTMLFormElement;
     act("material:upload", async () => {
-      const form = new FormData();
-      form.set("title", materialName);
-      form.set("file", materialFile);
-      await api(`${base}/materials`, { method: "POST", body: form });
+      const body = new FormData();
+      body.set("title", materialName);
+      body.set("file", materialFile);
+      await api(`${base}/materials`, { method: "POST", body });
       setMaterialName(""); setMaterialFile(null);
-      (e.target as HTMLFormElement).reset();
+      form.reset();
       await reloadCourse(id);
     }, "materialUploaded");
   };
@@ -328,59 +390,182 @@ export default function CourseManagementPage() {
   const updateQuizQuestion = (index: number, changes: Partial<QuizQuestionDraft>) =>
     changeQuiz((d) => ({ ...d, questions: d.questions.map((q, i) => (i === index ? { ...q, ...changes } : q)) }));
 
+  // --- Labels ---
+  const plural = (n: number, one: TranslationKey, many: TranslationKey) => (n === 1 ? t(one) : t(many).replace("{count}", String(n)));
+  const courseSummary = (c: Pick<ManagedCourse, "modules">) =>
+    `${plural(c.modules?.length || 0, "modulesOne", "modulesMany")} · ${plural(lessonTotal(c), "lessonsOne", "lessonsMany")}`;
+  const totalPoints = Math.round(quizDraft.questions.reduce((n, q) => n + (Number(q.points) || 0), 0) * 10) / 10;
+
+  const counts = { all: courses.length, draft: 0, published: 0, archived: 0 } as Record<StatusFilter, number>;
+  courses.forEach((c) => { counts[c.status] += 1; });
+  const needle = query.trim().toLowerCase();
+  const visibleCourses = courses.filter((c) => (statusFilter === "all" || c.status === statusFilter) && (!needle || c.title.toLowerCase().includes(needle)));
+  const createOpen = showCreate || (loaded && courses.length === 0);
+
+  const sectionDirty: Record<SectionId, boolean> = {
+    "course-details": !!edits.course,
+    "course-outline": Object.keys(edits.modules).length > 0 || Object.keys(edits.lessons).length > 0 || draftsDirty,
+    "course-assessment": quizDirty,
+    "course-materials": false,
+  };
+  const sectionLabel: Record<SectionId, string> = {
+    "course-details": t("courseDetails"), "course-outline": t("modules"),
+    "course-assessment": t("courseAssessment"), "course-materials": t("materials"),
+  };
+
+  const statusNote = course && (course.status === "published" ? t("publishedReadOnly")
+    : course.status === "archived" ? t("archivedHelp") : isAdmin ? t("onlyDraftPublish") : null);
+
   return (
-    <div className="space-y-4">
-      <BackLink href="/admin">{t("admin")}</BackLink>
-      <PageHeader title={t("courseManagement")} subtitle={t("courseManagementIntro")} />
+    <div className="space-y-6">
+      <div className="space-y-3">
+        <BackLink href="/admin">{t("admin")}</BackLink>
+        <PageHeader eyebrow={t("navManage")} title={t("courseManagement")} subtitle={t("courseManagementIntro")} />
+      </div>
       {/* Floating notices stay visible on this long editing page. */}
       <Toast msg={message} onDone={clearMessage} />
       <Toast msg={error} onDone={clearError} tone="error" duration={8000} />
 
-      <div className="grid gap-5 lg:grid-cols-3">
-        <div className="space-y-4 lg:sticky lg:top-20 lg:self-start">
-          <Card className="space-y-3">
-            <h2 className="flex items-center gap-2 font-semibold"><PlusIcon size={18} />{t("createCourse")}</h2>
-            <form onSubmit={createCourse} className="space-y-3">
-              <Field label={t("courseTitle")}><Input required maxLength={160} value={createTitle} onChange={(e) => setCreateTitle(e.target.value)} /></Field>
+      <div className="grid items-start gap-6 lg:grid-cols-[17rem_minmax(0,1fr)]">
+        {/* --- Course list --- */}
+        <aside aria-labelledby="course-list-title" className="space-y-3 lg:sticky lg:top-24 lg:-m-1 lg:max-h-[calc(100vh-7rem)] lg:overflow-y-auto lg:p-1">
+          <div className="flex items-center justify-between gap-2">
+            <h2 id="course-list-title" className="text-[15px] font-semibold tracking-[-0.01em] text-slate-900">
+              {t("existingCourses")}
+              {courses.length > 0 && <span className="ml-1.5 rounded-full bg-slate-200/70 px-1.5 py-0.5 text-xs font-medium tabular-nums text-slate-600">{courses.length}</span>}
+            </h2>
+            {courses.length > 0 && (
+              <Button type="button" size="sm" variant={createOpen ? "ghost" : "outline"} aria-expanded={createOpen} aria-controls="create-course" onClick={toggleCreate}>
+                {createOpen ? <XIcon size={15} /> : <PlusIcon size={15} />}{t("newCourse")}
+              </Button>
+            )}
+          </div>
+
+          {createOpen && (
+            <form id="create-course" onSubmit={createCourse} className="animate-scale-in space-y-3 rounded-xl border border-brand-200 bg-white p-4 shadow-lift">
+              <p className="flex items-center gap-2 text-sm font-semibold text-slate-900"><PlusIcon size={16} className="text-brand-700" />{t("createCourse")}</p>
+              <Field label={t("courseTitle")}><Input id="create-course-title" required maxLength={160} value={createTitle} onChange={(e) => setCreateTitle(e.target.value)} /></Field>
               <Field label={t("courseDescription")}><Textarea rows={3} maxLength={4000} value={createDescription} onChange={(e) => setCreateDescription(e.target.value)} /></Field>
-              <Button loading={isBusy("structure:create")} disabled={!createTitle.trim()}>{t("createCourse")}</Button>
+              <p className="text-xs leading-relaxed text-slate-500">{t("newCourseHelp")}</p>
+              <Button className="w-full" loading={isBusy("structure:create")} disabled={!createTitle.trim()}>{t("createCourse")}</Button>
             </form>
-          </Card>
+          )}
 
-          <Card className="space-y-3">
-            <h2 className="font-semibold">{t("existingCourses")}</h2>
-            {courses.length === 0
-              ? <p className="text-sm text-slate-600">{t("noCoursesYet")}</p>
-              : <div className="space-y-2">{courses.map((item) => (
-                <button key={item.id} type="button" onClick={() => selectCourse(item.id)} aria-pressed={course?.id === item.id}
-                  className={`w-full rounded-xl border p-3 text-left transition-colors ${course?.id === item.id ? "border-brand-500 bg-brand-50 ring-1 ring-brand-500" : "border-slate-200 hover:bg-slate-50"}`}>
-                  <span className="flex items-center justify-between gap-2">
-                    <span className="text-sm font-semibold">{item.title}</span>
-                    <Badge tone={statusTone(item.status)}>{isBusy(`open:${item.id}`) ? "…" : t(item.status)}</Badge>
-                  </span>
+          {courses.length > 5 && (
+            <div className="relative">
+              <SearchIcon size={16} className="pointer-events-none absolute left-3 top-1/2 -translate-y-1/2 text-slate-400" />
+              <Input type="search" aria-label={t("searchCourses")} placeholder={t("searchCourses")} value={query} onChange={(e) => setQuery(e.target.value)} className="pl-9" />
+            </div>
+          )}
+          {courses.length > 1 && (
+            <div role="group" aria-label={t("filterByStatus")} className="flex flex-wrap gap-1">
+              {(["all", "draft", "published", "archived"] as StatusFilter[]).filter((s) => s === "all" || counts[s] > 0).map((s) => (
+                <button key={s} type="button" aria-pressed={statusFilter === s} onClick={() => setStatusFilter(s)}
+                  className={`inline-flex min-h-[32px] items-center gap-1.5 rounded-full px-3 text-xs font-medium transition-colors ${statusFilter === s ? "bg-ink text-white" : "bg-white text-slate-700 ring-1 ring-inset ring-slate-200 hover:bg-slate-50"}`}>
+                  {s === "all" ? t("filterAll") : t(s)}
+                  <span className={`tabular-nums ${statusFilter === s ? "text-white/70" : "text-slate-500"}`}>{counts[s]}</span>
                 </button>
-              ))}</div>}
-          </Card>
-        </div>
+              ))}
+            </div>
+          )}
 
-        <div className="space-y-4 lg:col-span-2">
-          {!course && courses.length > 0 && <div className="rounded-2xl border border-dashed border-slate-300 bg-white p-10 text-center text-sm text-slate-500">{t("selectCourse")}</div>}
+          {!loaded ? (
+            <div className="space-y-2" aria-hidden="true">{[0, 1, 2].map((i) => <Skeleton key={i} className="h-[68px] w-full" />)}</div>
+          ) : courses.length === 0 ? null : visibleCourses.length === 0 ? (
+            <p className="rounded-xl border border-dashed border-slate-300 px-4 py-6 text-center text-sm text-slate-600">{t("noMatches")}</p>
+          ) : (
+            <ul className="space-y-1.5">
+              {visibleCourses.map((item) => {
+                const active = course?.id === item.id;
+                return (
+                  <li key={item.id}>
+                    <button type="button" onClick={() => selectCourse(item.id)} aria-pressed={active}
+                      className={`group relative flex w-full items-center gap-3 rounded-xl border p-2 pr-3 text-left transition-[background-color,border-color,box-shadow] duration-150 ${active ? "border-brand-300 bg-brand-50/70 shadow-card ring-1 ring-brand-300" : "border-transparent hover:border-slate-200 hover:bg-white hover:shadow-card"}`}>
+                      <CourseCover title={item.title} size="sm" className="h-12 w-12 shrink-0 rounded-lg" />
+                      <span className="min-w-0 flex-1">
+                        <span className="block truncate text-sm font-semibold text-slate-900">{item.title}</span>
+                        <span className="mt-1 flex flex-wrap items-center gap-x-2 gap-y-1">
+                          <Badge tone={statusTone(item.status)}>{t(item.status)}</Badge>
+                          <span className="truncate text-xs text-slate-500">{plural(item.modules?.length || 0, "modulesOne", "modulesMany")}</span>
+                        </span>
+                      </span>
+                      {isBusy(`open:${item.id}`) && <Spinner className="h-4 w-4 shrink-0 text-brand-700" />}
+                    </button>
+                  </li>
+                );
+              })}
+            </ul>
+          )}
+        </aside>
+
+        {/* --- Editor --- */}
+        <div ref={workspaceRef} className="min-w-0 scroll-mt-20 space-y-5">
+          {!course && (!loaded
+            ? <div className="space-y-4" aria-hidden="true"><Skeleton className="h-48 w-full" /><Skeleton className="h-64 w-full" /></div>
+            : courses.length > 0
+              ? <EmptyState icon={<BookIcon size={26} />} title={t("selectCourse")} body={t("courseManagementIntro")} />
+              : <EmptyState icon={<BookIcon size={26} />} title={t("noCoursesYet")} body={t("newCourseHelp")}
+                  action={<Button type="button" onClick={() => focusCreateTitle()}><PlusIcon size={16} />{t("createCourse")}</Button>} />
+          )}
+
           {course && fields && (
             <>
-              <Card className="space-y-3">
-                <div className="flex flex-wrap items-center justify-between gap-2">
-                  <h2 className="font-semibold">{course.title}</h2>
-                  <span className="flex items-center gap-2">
-                    {edits.course && <DirtyBadge />}
-                    <Badge tone={statusTone(course.status)}>{t(course.status)}</Badge>
-                  </span>
+              {/* Course header */}
+              <div key={course.id} className="animate-fade-in overflow-hidden rounded-xl border border-slate-200 bg-white shadow-card">
+                <CourseCover title={course.title} className="h-24 sm:h-28" />
+                <div className="space-y-4 p-4 sm:p-5">
+                  <div className="flex flex-wrap items-start justify-between gap-4">
+                    <div className="min-w-0">
+                      <div className="flex flex-wrap items-center gap-2">
+                        <Badge tone={statusTone(course.status)}>{t(course.status)}</Badge>
+                        {!editable && <span className="inline-flex items-center gap-1 text-xs font-medium text-slate-500"><LockIcon size={13} />{t("readOnly")}</span>}
+                      </div>
+                      <h2 className="mt-2 font-display text-2xl font-medium leading-tight text-slate-900 text-balance sm:text-[28px]">{course.title}</h2>
+                      <p className="mt-1.5 text-sm text-slate-500">
+                        {courseSummary(course)} · {plural(quizDraft.questions.length, "questionsOne", "questionsMany")} · {t("materialsCount").replace("{count}", String(course.learning_materials.length))}
+                      </p>
+                    </div>
+                    {isAdmin && (
+                      <div className="flex flex-wrap gap-2">
+                        {course.status === "draft" && <Button type="button" loading={isBusy("structure:publish")} disabled={structureBusy} onClick={() => setStatus("publish")}><CheckIcon size={16} />{t("publishCourse")}</Button>}
+                        {course.status === "archived" && <Button type="button" variant="outline" loading={isBusy("structure:restore")} disabled={structureBusy} onClick={() => setStatus("restore")}>{t("restoreCourse")}</Button>}
+                        {course.status !== "archived" && <Button type="button" variant="danger" loading={isBusy("structure:archive")} disabled={structureBusy} onClick={() => setStatus("archive")}>{t("archiveCourse")}</Button>}
+                      </div>
+                    )}
+                  </div>
+                  {statusNote && (
+                    <p className="flex items-start gap-2.5 rounded-lg bg-slate-50 px-3 py-2.5 text-sm leading-relaxed text-slate-600 ring-1 ring-inset ring-slate-200/70">
+                      <InfoIcon size={17} className="mt-0.5 shrink-0 text-slate-500" />{statusNote}
+                    </p>
+                  )}
                 </div>
-                {course.status === "published" && <p className="text-xs text-slate-600">{t("publishedReadOnly")}</p>}
-                {course.status === "archived" && <p className="text-xs text-slate-600">{t("archivedHelp")}</p>}
-                <form onSubmit={saveCourse} className="space-y-3">
-                  <Field label={t("courseTitle")}><Input required disabled={!editable} maxLength={160} value={fields.title} onChange={(e) => setCourseField({ title: e.target.value })} /></Field>
-                  <Field label={t("courseDescription")}><Textarea disabled={!editable} rows={3} maxLength={4000} value={fields.description || ""} onChange={(e) => setCourseField({ description: e.target.value })} /></Field>
-                  <div className="grid grid-cols-2 gap-3">
+              </div>
+
+              {/* Section tabs */}
+              <nav aria-label={t("courseSections")} className="sticky top-14 z-10 -mx-1 overflow-x-auto bg-paper/85 px-1 py-2 backdrop-blur-md sm:top-16">
+                <ul className="flex min-w-max gap-1 rounded-xl bg-slate-200/50 p-1">
+                  {SECTIONS.map((s) => {
+                    const current = activeSection === s;
+                    return (
+                      <li key={s}>
+                        <a href={`#${s}`} aria-current={current ? "location" : undefined} onClick={() => setActiveSection(s)}
+                          className={`relative inline-flex min-h-[36px] items-center gap-2 rounded-lg px-3 text-[13px] font-medium transition-[background-color,color,box-shadow] duration-150 ${current ? "bg-white text-slate-900 shadow-card" : "text-slate-600 hover:text-slate-900"}`}>
+                          {sectionLabel[s]}
+                          {sectionDirty[s] && <span className="h-1.5 w-1.5 rounded-full bg-sun-500" title={t("unsavedChanges")}><span className="sr-only">{t("unsavedChanges")}</span></span>}
+                        </a>
+                      </li>
+                    );
+                  })}
+                </ul>
+              </nav>
+
+              {/* Details */}
+              <form onSubmit={saveCourse}>
+                <Panel id="course-details" icon={<SettingsIcon size={18} />} title={t("courseDetails")} aside={edits.course && <DirtyBadge />}
+                  footer={editable && <Button loading={isBusy("course")} disabled={!edits.course}>{t("saveCourse")}</Button>}>
+                  <div className="grid gap-4 sm:grid-cols-2">
+                    <Field label={t("courseTitle")} className="sm:col-span-2"><Input required disabled={!editable} maxLength={160} value={fields.title} onChange={(e) => setCourseField({ title: e.target.value })} /></Field>
+                    <Field label={t("courseDescription")} className="sm:col-span-2"><Textarea disabled={!editable} rows={3} maxLength={4000} value={fields.description || ""} onChange={(e) => setCourseField({ description: e.target.value })} /></Field>
                     <Field label={t("courseLevel")}><Select disabled={!editable} value={fields.level || "beginner"} onChange={(e) => setCourseField({ level: e.target.value })}>
                       <option value="beginner">{t("beginner")}</option><option value="intermediate">{t("intermediate")}</option><option value="advanced">{t("advanced")}</option>
                     </Select></Field>
@@ -388,167 +573,234 @@ export default function CourseManagementPage() {
                       <option value="en">{t("english")}</option><option value="sw">{t("kiswahili")}</option>
                     </Select></Field>
                   </div>
-                  {editable && <Button loading={isBusy("course")} disabled={!edits.course}>{t("saveCourse")}</Button>}
-                </form>
-                {isAdmin && (
-                  <div className="space-y-2 border-t pt-3">
-                    {course.status === "draft" && <p className="text-xs text-slate-600">{t("onlyDraftPublish")}</p>}
-                    <div className="flex flex-wrap gap-2">
-                      {course.status === "draft" && <Button type="button" variant="outline" loading={isBusy("structure:publish")} disabled={structureBusy} onClick={() => setStatus("publish")}>{t("publishCourse")}</Button>}
-                      {course.status !== "archived" && <Button type="button" variant="danger" loading={isBusy("structure:archive")} disabled={structureBusy} onClick={() => setStatus("archive")}>{t("archiveCourse")}</Button>}
-                      {course.status === "archived" && <Button type="button" variant="outline" loading={isBusy("structure:restore")} disabled={structureBusy} onClick={() => setStatus("restore")}>{t("restoreCourse")}</Button>}
-                    </div>
-                  </div>
-                )}
-              </Card>
+                </Panel>
+              </form>
 
-              <Card className="space-y-3">
-                <h2 className="font-semibold">{t("modules")}</h2>
-                {course.modules.map((module, mi) => {
-                  const moduleDirty = module.id in edits.modules;
-                  return (
-                    <section key={module.id} className="space-y-3 rounded-xl border border-slate-200 p-3" aria-label={moduleTitleOf(module)}>
-                      <div className="flex flex-wrap items-center gap-2">
-                        <span className="flex h-7 w-7 shrink-0 items-center justify-center rounded-full bg-slate-100 text-xs font-semibold">{mi + 1}</span>
-                        <Input aria-label={t("moduleName")} disabled={!editable} value={moduleTitleOf(module)} className="min-w-0 flex-1"
-                          onChange={(e) => setEdits((x) => ({ ...x, modules: { ...x.modules, [module.id]: e.target.value } }))} />
-                        {editable && <>
-                          <Button type="button" variant="outline" className="shrink-0" disabled={!moduleDirty} loading={isBusy(`module:${module.id}`)} onClick={() => saveModule(module)}>{t("saveModule")}</Button>
-                          <ItemControls index={mi} count={course.modules.length} disabled={structureBusy} deleteLabel={t("deleteModule")}
-                            onMove={(d) => moveModule(mi, d)} onDelete={() => deleteModule(module)} />
-                        </>}
-                      </div>
-                      {moduleDirty && <DirtyBadge />}
-                      {module.lessons.map((lesson, li) => {
-                        const values = lessonOf(lesson);
-                        const lessonDirty = lesson.id in edits.lessons;
-                        const setLesson = (changes: { title?: string; content?: string }) =>
-                          setEdits((x) => ({ ...x, lessons: { ...x.lessons, [lesson.id]: { ...x.lessons[lesson.id], ...changes } } }));
+              {/* Modules and lessons */}
+              <Panel id="course-outline" icon={<LayersIcon size={18} />} title={t("modules")} meta={courseSummary(course)}>
+                <div className="space-y-4">
+                  {course.modules.length === 0 && (
+                    <div className="rounded-xl border border-dashed border-slate-300 px-6 py-8 text-center">
+                      <p className="font-medium text-slate-900">{t("noModulesYet")}</p>
+                      {editable && <p className="mt-1 text-sm text-slate-600">{t("noModulesBody")}</p>}
+                    </div>
+                  )}
+                  {course.modules.map((module, mi) => {
+                    const moduleDirty = module.id in edits.modules;
+                    return (
+                      <section key={module.id} aria-label={moduleTitleOf(module)} className="rounded-xl border border-slate-200 bg-white">
+                        <div className="flex flex-wrap items-center gap-2 p-2.5 sm:p-3">
+                          <span className="flex h-9 w-9 shrink-0 items-center justify-center rounded-lg bg-ink font-display text-[15px] font-medium text-white" aria-hidden="true">{mi + 1}</span>
+                          <Input aria-label={t("moduleName")} disabled={!editable} value={moduleTitleOf(module)} className="min-w-[10rem] flex-1 font-semibold"
+                            onChange={(e) => setEdits((x) => ({ ...x, modules: { ...x.modules, [module.id]: e.target.value } }))} />
+                          {editable && (
+                            <div className="ml-auto flex items-center gap-1">
+                              <Button type="button" variant="outline" size="sm" disabled={!moduleDirty} loading={isBusy(`module:${module.id}`)} onClick={() => saveModule(module)}>{t("saveModule")}</Button>
+                              <ItemControls index={mi} count={course.modules.length} disabled={structureBusy} deleteLabel={t("deleteModule")}
+                                onMove={(d) => moveModule(mi, d)} onDelete={() => deleteModule(module)} />
+                            </div>
+                          )}
+                        </div>
+                        {moduleDirty && <div className="-mt-1 px-3 pb-2"><DirtyBadge /></div>}
+
+                        {/* Lessons hang off a dotted route, like the learner's course page. */}
+                        <ol className="relative ml-[1.85rem] mr-2.5 space-y-2 border-l-2 border-dotted border-slate-300 pb-3 pl-4 sm:ml-[2.1rem] sm:mr-3">
+                          {module.lessons.length === 0 && <li className="py-1.5 text-sm text-slate-500">{t("noLessonsInModule")}</li>}
+                          {module.lessons.map((lesson, li) => {
+                            const values = lessonOf(lesson);
+                            const lessonDirty = lesson.id in edits.lessons;
+                            const setLesson = (changes: { title?: string; content?: string }) =>
+                              setEdits((x) => ({ ...x, lessons: { ...x.lessons, [lesson.id]: { ...x.lessons[lesson.id], ...changes } } }));
+                            return (
+                              <li key={lesson.id} className="relative">
+                                <span className={`absolute -left-[1.4rem] top-[1.05rem] h-2.5 w-2.5 rounded-full ring-2 ring-white ${lessonDirty ? "bg-sun-500" : "bg-brand-500"}`} aria-hidden="true" />
+                                <div className={`relative rounded-lg border transition-colors ${lessonDirty ? "border-sun-200 bg-sun-50/40" : "border-slate-200 bg-slate-50/60 hover:border-slate-300"}`}>
+                                  <details className="group" open={lessonDirty || undefined}>
+                                    <summary className={`flex min-h-[44px] cursor-pointer list-none items-center gap-2.5 rounded-lg py-2 pl-3 [&::-webkit-details-marker]:hidden ${editable ? "pr-[7.25rem]" : "pr-3"}`}>
+                                      <ChevronDownIcon size={16} className="shrink-0 -rotate-90 text-slate-400 transition-transform duration-200 group-open:rotate-0" />
+                                      <span className="shrink-0 text-xs font-medium tabular-nums text-slate-500" aria-hidden="true">{mi + 1}.{li + 1}</span>
+                                      <span className="min-w-0 flex-1 truncate text-sm font-medium text-slate-900">{values.title || t("untitledLesson")}</span>
+                                      {lessonDirty && <DirtyBadge compact />}
+                                    </summary>
+                                    <div className="space-y-3 border-t border-slate-200/80 px-3 pb-3 pt-3">
+                                      <Field label={t("lessonName")}><Input disabled={!editable} value={values.title} onChange={(e) => setLesson({ title: e.target.value })} /></Field>
+                                      <MarkdownEditor aria-label={t("lessonContent")} disabled={!editable} rows={8} maxLength={30000} value={values.content} onChange={(content) => setLesson({ content })} />
+                                      {editable && <div className="flex justify-end"><Button type="button" size="sm" disabled={!lessonDirty} loading={isBusy(`lesson:${lesson.id}`)} onClick={() => saveLesson(module, lesson)}>{t("saveLesson")}</Button></div>}
+                                    </div>
+                                  </details>
+                                  {editable && <div className="absolute right-1 top-1">
+                                    <ItemControls index={li} count={module.lessons.length} disabled={structureBusy} deleteLabel={t("deleteLesson")}
+                                      onMove={(d) => moveLesson(module, li, d)} onDelete={() => deleteLesson(module, lesson)} />
+                                  </div>}
+                                </div>
+                              </li>
+                            );
+                          })}
+                          {editable && (
+                            <li className="relative">
+                              <span className="absolute -left-[1.45rem] top-[0.95rem] flex h-3 w-3 items-center justify-center rounded-full bg-white ring-2 ring-slate-300" aria-hidden="true" />
+                              <details className="group rounded-lg border border-dashed border-slate-300 bg-white transition-colors open:border-brand-300 hover:border-brand-300">
+                                <summary className="flex min-h-[44px] cursor-pointer list-none items-center gap-2 rounded-lg px-3 py-2 text-sm font-semibold text-brand-700 hover:bg-brand-50/50 [&::-webkit-details-marker]:hidden">
+                                  <PlusIcon size={16} className="transition-transform duration-200 group-open:rotate-45" />{t("addLesson")}
+                                </summary>
+                                <form onSubmit={(e) => addLesson(e, module.id)} className="space-y-3 border-t border-slate-200 p-3">
+                                  <Field label={t("lessonName")}><Input required maxLength={200} value={lessonDrafts[module.id]?.title || ""} onChange={(e) => setLessonDrafts((all) => ({ ...all, [module.id]: { title: e.target.value, content: all[module.id]?.content || "" } }))} /></Field>
+                                  <div><Label>{t("lessonContent")}</Label><MarkdownEditor aria-label={t("lessonContent")} rows={6} maxLength={30000} value={lessonDrafts[module.id]?.content || ""} onChange={(value) => setLessonDrafts((all) => ({ ...all, [module.id]: { title: all[module.id]?.title || "", content: value } }))} /></div>
+                                  <div className="flex justify-end">
+                                    <Button size="sm" loading={isBusy(`structure:addLesson:${module.id}`)} disabled={structureBusy && !isBusy(`structure:addLesson:${module.id}`)}><PlusIcon size={15} />{t("addLesson")}</Button>
+                                  </div>
+                                </form>
+                              </details>
+                            </li>
+                          )}
+                        </ol>
+                      </section>
+                    );
+                  })}
+                  {editable && (
+                    <form onSubmit={addModule} className="flex flex-col gap-2 rounded-xl border border-dashed border-slate-300 bg-slate-50/60 p-2.5 sm:flex-row sm:items-center sm:p-3">
+                      <span className="hidden h-9 w-9 shrink-0 items-center justify-center rounded-lg border border-dashed border-slate-300 text-slate-400 sm:flex" aria-hidden="true"><PlusIcon size={16} /></span>
+                      <Input aria-label={t("moduleName")} placeholder={t("moduleName")} required maxLength={160} value={moduleTitle} onChange={(e) => setModuleTitle(e.target.value)} className="min-w-0 flex-1" />
+                      <Button className="shrink-0" variant="outline" loading={isBusy("structure:addModule")} disabled={structureBusy && !isBusy("structure:addModule")}>{t("addModule")}</Button>
+                    </form>
+                  )}
+                </div>
+              </Panel>
+
+              {/* Assessment */}
+              <form onSubmit={saveQuiz}>
+                <Panel id="course-assessment" icon={<ClipboardIcon size={18} />} title={t("courseAssessment")}
+                  meta={`${plural(quizDraft.questions.length, "questionsOne", "questionsMany")} · ${t("totalPoints").replace("{points}", String(totalPoints))}`}
+                  aside={quizDirty && <DirtyBadge />}
+                  footer={editable && <Button loading={isBusy("quiz")} disabled={!quizDraft.title.trim()}>{t("saveAssessment")}</Button>}>
+                  <div className="space-y-5">
+                    <p className="text-sm leading-relaxed text-slate-600">{t("assessmentAuthoringHelp")}</p>
+                    <div className="grid gap-4 sm:grid-cols-[minmax(0,1fr)_11rem]">
+                      <Field label={t("assessmentTitle")}><Input required disabled={!editable} maxLength={200} value={quizDraft.title} onChange={(e) => changeQuiz((d) => ({ ...d, title: e.target.value }))} /></Field>
+                      <Field label={t("passMarkPercent")}><Input type="number" min={0} max={100} step={1} required disabled={!editable} value={quizDraft.pass_mark} onChange={(e) => changeQuiz((d) => ({ ...d, pass_mark: Number(e.target.value) }))} /></Field>
+                    </div>
+
+                    <ol className="space-y-4">
+                      {quizDraft.questions.map((question, questionIndex) => {
+                        const label = t("questionNumber").replace("{number}", String(questionIndex + 1));
                         return (
-                          <div key={lesson.id} className="flex items-start gap-1 rounded-lg bg-slate-50">
-                            <details className="group min-w-0 flex-1" open={lessonDirty || undefined}>
-                              <summary className="flex cursor-pointer items-center gap-2 rounded-lg px-3 py-2.5 hover:bg-slate-100">
-                                <ChevronDownIcon size={16} className="shrink-0 -rotate-90 text-slate-400 transition-transform group-open:rotate-0" />
-                                <span className="min-w-0 flex-1 truncate text-sm font-medium">{values.title || "—"}</span>
-                                {lessonDirty && <DirtyBadge />}
-                              </summary>
-                              <div className="space-y-2 px-3 pb-3">
-                                <Input aria-label={t("lessonName")} disabled={!editable} value={values.title} onChange={(e) => setLesson({ title: e.target.value })} />
-                                <MarkdownEditor aria-label={t("lessonContent")} disabled={!editable} rows={8} maxLength={30000} value={values.content} onChange={(content) => setLesson({ content })} />
-                                {editable && <Button type="button" variant="outline" disabled={!lessonDirty} loading={isBusy(`lesson:${lesson.id}`)} onClick={() => saveLesson(module, lesson)}>{t("saveLesson")}</Button>}
+                          <li key={questionIndex} className="rounded-xl border border-slate-200 bg-slate-50/50">
+                            <div className="flex flex-wrap items-center gap-2 border-b border-slate-200/80 px-3 py-2.5 sm:px-4">
+                              <span className="flex h-7 min-w-7 items-center justify-center rounded-md bg-ink px-1.5 text-xs font-semibold tabular-nums text-white" aria-hidden="true">{questionIndex + 1}</span>
+                              <h3 className="mr-auto text-sm font-semibold text-slate-900">{label}</h3>
+                              <Select aria-label={label} className="!w-auto !py-1.5 text-sm" disabled={!editable} value={question.type} onChange={(e) => updateQuizQuestion(questionIndex, {
+                                type: e.target.value as "mcq" | "multi",
+                                correct_answer: e.target.value === "multi" ? [String(question.correct_answer)] : String(Array.isArray(question.correct_answer) ? question.correct_answer[0] || "a" : question.correct_answer),
+                              })}>
+                                <option value="mcq">{t("singleChoice")}</option><option value="multi">{t("multipleChoice")}</option>
+                              </Select>
+                              {editable && quizDraft.questions.length > 1 && (
+                                <Button type="button" variant="ghost" size="sm" className="hover:!bg-red-50 hover:!text-red-700"
+                                  onClick={() => changeQuiz((d) => ({ ...d, questions: d.questions.filter((_, i) => i !== questionIndex) }))}>
+                                  <TrashIcon size={15} />{t("removeQuestion")}
+                                </Button>
+                              )}
+                            </div>
+                            <div className="space-y-4 p-3 sm:p-4">
+                              <Field label={t("questionPrompt")}><Textarea required disabled={!editable} rows={2} maxLength={2000} value={question.prompt} onChange={(e) => updateQuizQuestion(questionIndex, { prompt: e.target.value })} /></Field>
+                              <div className="space-y-1.5">
+                                {question.options.map((option, optionIndex) => {
+                                  const selected = Array.isArray(question.correct_answer)
+                                    ? question.correct_answer.includes(option.id)
+                                    : question.correct_answer === option.id;
+                                  return (
+                                    <div key={option.id} className={`flex items-center gap-2.5 rounded-lg py-1.5 pl-3 pr-1.5 transition-colors ${selected ? "bg-brand-50 ring-1 ring-inset ring-brand-200" : "hover:bg-white"}`}>
+                                      <input aria-label={t("correctAnswer")} type={question.type === "mcq" ? "radio" : "checkbox"} className="h-[18px] w-[18px] shrink-0 cursor-pointer disabled:cursor-not-allowed"
+                                        name={`correct-${questionIndex}`} disabled={!editable} checked={selected}
+                                        onChange={() => {
+                                          if (question.type === "mcq") updateQuizQuestion(questionIndex, { correct_answer: option.id });
+                                          else {
+                                            const current = Array.isArray(question.correct_answer) ? question.correct_answer : [];
+                                            const next = current.includes(option.id) ? current.filter((x) => x !== option.id) : [...current, option.id];
+                                            updateQuizQuestion(questionIndex, { correct_answer: next });
+                                          }
+                                        }} />
+                                      <span className="w-4 shrink-0 text-center text-xs font-semibold uppercase text-slate-500" aria-hidden="true">{String.fromCharCode(65 + optionIndex)}</span>
+                                      <Input required aria-label={t("answerOption").replace("{number}", String(optionIndex + 1))} disabled={!editable} maxLength={500} value={option.text} className="min-w-0 flex-1"
+                                        onChange={(e) => updateQuizQuestion(questionIndex, { options: question.options.map((row) => (row.id === option.id ? { ...row, text: e.target.value } : row)) })} />
+                                      <span className={`hidden w-[4.5rem] shrink-0 items-center gap-1 text-xs font-semibold text-brand-700 sm:flex ${selected ? "" : "invisible"}`} aria-hidden="true">
+                                        <CheckIcon size={14} />{t("correctTag")}
+                                      </span>
+                                    </div>
+                                  );
+                                })}
                               </div>
-                            </details>
-                            {editable && <div className="pt-0.5">
-                              <ItemControls index={li} count={module.lessons.length} disabled={structureBusy} deleteLabel={t("deleteLesson")}
-                                onMove={(d) => moveLesson(module, li, d)} onDelete={() => deleteLesson(module, lesson)} />
-                            </div>}
-                          </div>
+                              <Field label={t("questionPoints")} className="max-w-[9rem]"><Input type="number" min={0.1} max={100} step={0.1} required disabled={!editable} value={question.points} onChange={(e) => updateQuizQuestion(questionIndex, { points: Number(e.target.value) })} /></Field>
+                            </div>
+                          </li>
                         );
                       })}
-                      {editable && (
-                        <details className="group rounded-lg border border-dashed border-slate-300">
-                          <summary className="flex cursor-pointer items-center gap-2 px-3 py-2.5 text-sm font-medium text-brand-700 hover:bg-slate-50">
-                            <PlusIcon size={16} />{t("addLesson")}
-                          </summary>
-                          <form onSubmit={(e) => addLesson(e, module.id)} className="space-y-2 border-t p-3">
-                            <Field label={t("lessonName")}><Input required maxLength={200} value={lessonDrafts[module.id]?.title || ""} onChange={(e) => setLessonDrafts((all) => ({ ...all, [module.id]: { title: e.target.value, content: all[module.id]?.content || "" } }))} /></Field>
-                            <div><Label>{t("lessonContent")}</Label><MarkdownEditor aria-label={t("lessonContent")} rows={6} maxLength={30000} value={lessonDrafts[module.id]?.content || ""} onChange={(value) => setLessonDrafts((all) => ({ ...all, [module.id]: { title: all[module.id]?.title || "", content: value } }))} /></div>
-                            <Button loading={isBusy(`structure:addLesson:${module.id}`)} disabled={structureBusy && !isBusy(`structure:addLesson:${module.id}`)}>{t("addLesson")}</Button>
-                          </form>
-                        </details>
-                      )}
-                    </section>
-                  );
-                })}
-                {editable && <form onSubmit={addModule} className="flex gap-2 border-t pt-3">
-                  <Input aria-label={t("moduleName")} placeholder={t("moduleName")} required maxLength={160} value={moduleTitle} onChange={(e) => setModuleTitle(e.target.value)} />
-                  <Button className="shrink-0" loading={isBusy("structure:addModule")} disabled={structureBusy && !isBusy("structure:addModule")}>{t("addModule")}</Button>
-                </form>}
-              </Card>
+                    </ol>
+                    {editable && (
+                      <button type="button" disabled={quizDraft.questions.length >= 100}
+                        onClick={() => changeQuiz((d) => ({ ...d, questions: [...d.questions, blankQuiz().questions[0]] }))}
+                        className="flex min-h-[44px] w-full items-center justify-center gap-2 rounded-xl border border-dashed border-slate-300 text-sm font-semibold text-brand-700 transition-colors hover:border-brand-300 hover:bg-brand-50/50 disabled:opacity-50">
+                        <PlusIcon size={16} />{t("addQuestion")}
+                      </button>
+                    )}
+                  </div>
+                </Panel>
+              </form>
 
-              <Card className="space-y-3">
-                <div className="flex items-center justify-between gap-2">
-                  <h2 className="font-semibold">{t("courseAssessment")}</h2>
-                  {quizDirty && <DirtyBadge />}
-                </div>
-                <p className="text-xs text-slate-600">{t("assessmentAuthoringHelp")}</p>
-                <form onSubmit={saveQuiz} className="space-y-4">
-                  <Field label={t("assessmentTitle")}><Input required disabled={!editable} maxLength={200} value={quizDraft.title} onChange={(e) => changeQuiz((d) => ({ ...d, title: e.target.value }))} /></Field>
-                  <Field label={t("passMarkPercent")}><Input type="number" min={0} max={100} step={1} required disabled={!editable} value={quizDraft.pass_mark} onChange={(e) => changeQuiz((d) => ({ ...d, pass_mark: Number(e.target.value) }))} /></Field>
-                  {quizDraft.questions.map((question, questionIndex) => (
-                    <section key={questionIndex} className="space-y-3 rounded-xl border p-3">
-                      <div className="flex items-center justify-between gap-2">
-                        <h3 className="text-sm font-semibold">{t("questionNumber").replace("{number}", String(questionIndex + 1))}</h3>
-                        <Select aria-label={t("questionNumber").replace("{number}", String(questionIndex + 1))} className="!w-auto" disabled={!editable} value={question.type} onChange={(e) => updateQuizQuestion(questionIndex, {
-                          type: e.target.value as "mcq" | "multi",
-                          correct_answer: e.target.value === "multi" ? [String(question.correct_answer)] : String(Array.isArray(question.correct_answer) ? question.correct_answer[0] || "a" : question.correct_answer),
-                        })}>
-                          <option value="mcq">{t("singleChoice")}</option><option value="multi">{t("multipleChoice")}</option>
-                        </Select>
+              {/* Materials */}
+              <Panel id="course-materials" icon={<BookIcon size={18} />} title={t("materials")}
+                meta={t("materialsCount").replace("{count}", String(course.learning_materials.length))}>
+                <div className="space-y-4">
+                  {course.status !== "archived" && (
+                    <form onSubmit={uploadMaterial} className="space-y-3 rounded-xl border border-dashed border-slate-300 bg-slate-50/60 p-3 sm:p-4">
+                      <div className="grid gap-3 sm:grid-cols-2">
+                        <Field label={t("materialName")}><Input required maxLength={200} value={materialName} onChange={(e) => setMaterialName(e.target.value)} /></Field>
+                        <Field label={t("choosePdf")} hint={t("pdfHint")}>
+                          <Input type="file" accept="application/pdf,.pdf" onChange={(e) => setMaterialFile(e.target.files?.[0] || null)}
+                            className="cursor-pointer !py-2 text-sm file:mr-3 file:cursor-pointer file:rounded-md file:border-0 file:bg-brand-50 file:px-3 file:py-1.5 file:text-sm file:font-semibold file:text-brand-800 hover:file:bg-brand-100" />
+                        </Field>
                       </div>
-                      <Field label={t("questionPrompt")}><Textarea required disabled={!editable} rows={2} maxLength={2000} value={question.prompt} onChange={(e) => updateQuizQuestion(questionIndex, { prompt: e.target.value })} /></Field>
-                      <div className="space-y-2">
-                        {question.options.map((option, optionIndex) => {
-                          const selected = Array.isArray(question.correct_answer)
-                            ? question.correct_answer.includes(option.id)
-                            : question.correct_answer === option.id;
-                          return <div key={option.id} className="flex items-center gap-2">
-                            <input aria-label={t("correctAnswer")} type={question.type === "mcq" ? "radio" : "checkbox"} className="h-4 w-4"
-                              name={`correct-${questionIndex}`} disabled={!editable} checked={selected}
-                              onChange={() => {
-                                if (question.type === "mcq") updateQuizQuestion(questionIndex, { correct_answer: option.id });
-                                else {
-                                  const current = Array.isArray(question.correct_answer) ? question.correct_answer : [];
-                                  const next = current.includes(option.id) ? current.filter((x) => x !== option.id) : [...current, option.id];
-                                  updateQuizQuestion(questionIndex, { correct_answer: next });
-                                }
-                              }} />
-                            <Input required aria-label={t("answerOption").replace("{number}", String(optionIndex + 1))} disabled={!editable} maxLength={500} value={option.text}
-                              onChange={(e) => updateQuizQuestion(questionIndex, { options: question.options.map((row) => (row.id === option.id ? { ...row, text: e.target.value } : row)) })} />
-                          </div>;
-                        })}
+                      <div className="flex justify-end">
+                        <Button variant="outline" loading={isBusy("material:upload")} disabled={!materialFile}><PlusIcon size={16} />{t("uploadMaterial")}</Button>
                       </div>
-                      <Field label={t("questionPoints")}><Input type="number" min={0.1} max={100} step={0.1} required disabled={!editable} value={question.points} onChange={(e) => updateQuizQuestion(questionIndex, { points: Number(e.target.value) })} /></Field>
-                      {editable && quizDraft.questions.length > 1 && <Button type="button" variant="ghost" onClick={() => changeQuiz((d) => ({ ...d, questions: d.questions.filter((_, i) => i !== questionIndex) }))}>{t("removeQuestion")}</Button>}
-                    </section>
-                  ))}
-                  {editable && <div className="flex flex-wrap gap-2">
-                    <Button type="button" variant="outline" disabled={quizDraft.questions.length >= 100} onClick={() => changeQuiz((d) => ({ ...d, questions: [...d.questions, blankQuiz().questions[0]] }))}>{t("addQuestion")}</Button>
-                    <Button loading={isBusy("quiz")} disabled={!quizDraft.title.trim()}>{t("saveAssessment")}</Button>
-                  </div>}
-                </form>
-              </Card>
-
-              <Card className="space-y-3">
-                <h2 className="font-semibold">{t("materials")}</h2>
-                <form onSubmit={uploadMaterial} className="space-y-3">
-                  <Field label={t("materialName")}><Input required maxLength={200} value={materialName} onChange={(e) => setMaterialName(e.target.value)} /></Field>
-                  <Field label={t("choosePdf")}><Input type="file" accept="application/pdf,.pdf" disabled={course.status === "archived"} onChange={(e) => setMaterialFile(e.target.files?.[0] || null)} /></Field>
-                  <Button loading={isBusy("material:upload")} disabled={!materialFile || course.status === "archived"}>{t("uploadMaterial")}</Button>
-                </form>
-                <div className="space-y-2">
-                  {course.learning_materials.map((material) => (
-                    <div key={material.id} className="flex items-center justify-between gap-3 rounded-lg border p-3">
-                      <div><p className="text-sm font-medium">{material.title}</p>
-                        {material.ingest_status === "processing" ? (
-                          <Badge tone="blue" className="mt-1">{t("indexing")}</Badge>
-                        ) : material.ingest_status === "failed" ? (
-                          <div className="mt-1 space-y-1">
-                            <Badge tone="red">{t("indexFailed")}</Badge>
-                            {material.ingest_error && <p className="text-xs text-red-700">{material.ingest_error}</p>}
-                          </div>
-                        ) : (
-                          <Badge tone={material.is_approved ? "green" : "amber"} className="mt-1">{material.is_approved && <CheckIcon size={12} />}{material.is_approved ? t("approved") : t("waitingApproval")}</Badge>
-                        )}</div>
-                      {material.ingest_status !== "processing" && (!material.is_approved || material.ingest_status === "failed") && (
-                        <Button type="button" variant="outline" loading={isBusy(`material:${material.id}`)} onClick={() => approveMaterial(material.id)}>
-                          {material.ingest_status === "failed" ? t("retryIndex") : t("approveAndIndex")}
-                        </Button>
-                      )}
+                    </form>
+                  )}
+                  {course.learning_materials.length === 0 ? (
+                    <div className="px-4 py-6 text-center">
+                      <p className="font-medium text-slate-900">{t("noMaterialsYet")}</p>
+                      <p className="mx-auto mt-1 max-w-sm text-sm text-slate-600">{t("noMaterialsBody")}</p>
                     </div>
-                  ))}
+                  ) : (
+                    <ul className="divide-y divide-slate-100 rounded-xl border border-slate-200">
+                      {course.learning_materials.map((material) => (
+                        <li key={material.id} className="flex flex-wrap items-center gap-3 p-3 sm:flex-nowrap">
+                          <span className="flex h-10 w-10 shrink-0 items-center justify-center rounded-lg bg-red-50 text-[10px] font-bold tracking-wide text-red-700 ring-1 ring-inset ring-red-100" aria-hidden="true">PDF</span>
+                          <div className="min-w-0 flex-1">
+                            <p className="truncate text-sm font-medium text-slate-900">{material.title}</p>
+                            <div className="mt-1">
+                              {material.ingest_status === "processing" ? (
+                                <Badge tone="blue" dot={false}><Spinner className="h-3 w-3" />{t("indexing")}</Badge>
+                              ) : material.ingest_status === "failed" ? (
+                                <div className="space-y-1">
+                                  <Badge tone="red">{t("indexFailed")}</Badge>
+                                  {material.ingest_error && <p className="text-xs text-red-700">{material.ingest_error}</p>}
+                                </div>
+                              ) : (
+                                <Badge tone={material.is_approved ? "green" : "amber"} dot={!material.is_approved}>{material.is_approved && <CheckIcon size={12} />}{material.is_approved ? t("approved") : t("waitingApproval")}</Badge>
+                              )}
+                            </div>
+                          </div>
+                          {material.ingest_status !== "processing" && (!material.is_approved || material.ingest_status === "failed") && (
+                            <Button type="button" size="sm" variant={material.ingest_status === "failed" ? "outline" : "primary"} className="ml-auto" loading={isBusy(`material:${material.id}`)} onClick={() => approveMaterial(material.id)}>
+                              {material.ingest_status === "failed" ? t("retryIndex") : t("approveAndIndex")}
+                            </Button>
+                          )}
+                        </li>
+                      ))}
+                    </ul>
+                  )}
                 </div>
-              </Card>
+              </Panel>
             </>
           )}
         </div>
