@@ -1,14 +1,16 @@
 "use client";
 import { Suspense, useCallback, useEffect, useRef, useState } from "react";
 import { usePathname, useRouter, useSearchParams } from "next/navigation";
-import { api, post } from "@/lib/api";
+import { api, post, postStream, StreamUnavailableError } from "@/lib/api";
 import { useT } from "@/lib/i18n";
 import type { Course, TutorConversationDetail, TutorConversationSummary, TutorReply, TutorSource } from "@/lib/types";
 import { BookIcon, ChatIcon, CheckIcon, ChevronDownIcon, ClipboardIcon, PlusIcon, SendIcon, SparklesIcon } from "@/components/icons";
 import { Markdown } from "@/components/markdown-lazy";
 import { Badge, Button, ErrorText, Select, Skeleton, Spinner, Textarea } from "@/components/ui";
 
-interface Msg { role: "user" | "assistant"; text: string; grounded?: boolean; exercise?: string | null; sources?: TutorSource[] }
+interface Msg { role: "user" | "assistant"; text: string; grounded?: boolean; exercise?: string | null; sources?: TutorSource[]; streaming?: boolean }
+
+const isStreaming = (m?: Msg) => m?.role === "assistant" && !!m.streaming;
 
 export default function TutorPage() {
   return <Suspense fallback={null}><Tutor /></Suspense>;
@@ -110,7 +112,12 @@ function Tutor() {
     return () => { cancelled = true; };
   }, [urlConv, convId, pathname, router, t]);
 
-  useEffect(() => { bottom.current?.scrollIntoView({ behavior: "smooth", block: "end" }); }, [msgs, busy]);
+  const streaming = isStreaming(msgs[msgs.length - 1]);
+  useEffect(() => {
+    // While an answer is being written, follow it only if the learner hasn't scrolled up to read.
+    if (streaming && window.innerHeight + window.scrollY < document.documentElement.scrollHeight - 240) return;
+    bottom.current?.scrollIntoView({ behavior: streaming ? "auto" : "smooth", block: "end" });
+  }, [msgs, busy, streaming]);
   // Grow the composer with its content, up to a limit.
   useEffect(() => {
     const el = box.current; if (!el) return;
@@ -139,9 +146,30 @@ function Tutor() {
     question = question.trim(); if (!question || busy) return;
     setQ(""); setErr(""); setBusy(true);
     setMsgs((m) => [...m, { role: "user", text: question }]);
+    const body = { question, course_id: courseId || null, conversation_id: convId };
+    const result: { reply?: TutorReply } = {};
     try {
-      const r = await post<TutorReply>("/ai/tutor", { question, course_id: courseId || null, conversation_id: convId });
-      setMsgs((m) => [...m, { role: "assistant", text: r.answer, grounded: r.grounded, exercise: r.practice_exercise, sources: r.sources }]);
+      try {
+        // Show the answer as it is written; the final event carries the saved reply.
+        await postStream("/ai/tutor/stream", body, (event, data) => {
+          if (event === "delta") {
+            setMsgs((m) => isStreaming(m[m.length - 1])
+              ? [...m.slice(0, -1), { ...m[m.length - 1], text: m[m.length - 1].text + data.text }]
+              : [...m, { role: "assistant", text: data.text, streaming: true }]);
+          } else if (event === "done") {
+            result.reply = data;
+          } else if (event === "error") {
+            throw new Error(data?.detail || t("tutorStreamIncomplete"));
+          }
+        });
+      } catch (e) {
+        if (!(e instanceof StreamUnavailableError)) throw e;
+        result.reply = await post<TutorReply>("/ai/tutor", body); // server without streaming
+      }
+      const r = result.reply;
+      if (!r) throw new Error(t("tutorStreamIncomplete"));
+      const reply: Msg = { role: "assistant", text: r.answer, grounded: r.grounded, exercise: r.practice_exercise, sources: r.sources };
+      setMsgs((m) => isStreaming(m[m.length - 1]) ? [...m.slice(0, -1), reply] : [...m, reply]);
       if (r.conversation_id && r.conversation_id !== convId) {
         setConvId(r.conversation_id);
         router.replace(`${pathname}?c=${encodeURIComponent(r.conversation_id)}`, { scroll: false });
@@ -149,8 +177,8 @@ function Tutor() {
       loadHistory();
     } catch (e: any) {
       setErr(e.message);
-      // Give the question back so the learner doesn't have to retype it.
-      setMsgs((m) => m.slice(0, -1)); setQ(question);
+      // Drop the unfinished answer and give the question back so the learner doesn't have to retype it.
+      setMsgs((m) => (isStreaming(m[m.length - 1]) ? m.slice(0, -2) : m.slice(0, -1))); setQ(question);
     }
     setBusy(false);
     box.current?.focus();
@@ -247,7 +275,8 @@ function Tutor() {
         </label>
         {courses.length === 0 && <p className="text-xs text-slate-600">{t("noEnrolledCourses")}</p>}
 
-        <div className="min-h-[40vh] space-y-4" aria-live="polite">
+        {/* aria-busy keeps screen readers from reading each fragment of an answer as it streams in. */}
+        <div className="min-h-[40vh] space-y-4" aria-live="polite" aria-busy={streaming}>
           {loadingConv && <div className="flex justify-center py-10 text-brand-600"><Spinner className="h-6 w-6" /></div>}
           {!loadingConv && msgs.length === 0 && !busy && (
             <div className="flex flex-col items-center py-8 text-center">
@@ -273,21 +302,27 @@ function Tutor() {
               <span className="mt-1 flex h-8 w-8 shrink-0 items-center justify-center rounded-full bg-brand-100 text-brand-700"><SparklesIcon size={16} /></span>
               <div className="min-w-0 max-w-[85%] space-y-3 rounded-2xl rounded-tl-md border border-slate-200 bg-white px-4 py-3 shadow-sm">
                 <Markdown variant="chat">{m.text}</Markdown>
-                <div className="flex flex-wrap items-center justify-between gap-2">
-                  <Badge tone={m.grounded ? "green" : "amber"}>{m.grounded ? t("fromMaterials") : t("generalGuidance")}</Badge>
-                  <CopyAnswer text={m.text} />
-                </div>
-                {m.exercise && (
-                  <div className="rounded-xl border border-sky-100 bg-sky-50 p-3 text-sky-900">
-                    <p className="mb-1 text-xs font-semibold uppercase tracking-wide">{t("practice")}</p>
-                    <Markdown variant="chat" className="!text-sky-900">{m.exercise}</Markdown>
+                {m.streaming ? (
+                  <p className="flex items-center gap-1.5 text-xs text-slate-500" data-testid="tutor-writing">
+                    <span className="h-3.5 w-1.5 animate-pulse rounded-sm bg-brand-500" aria-hidden="true" />{t("tutorWriting")}
+                  </p>
+                ) : (<>
+                  <div className="flex flex-wrap items-center justify-between gap-2">
+                    <Badge tone={m.grounded ? "green" : "amber"}>{m.grounded ? t("fromMaterials") : t("generalGuidance")}</Badge>
+                    <CopyAnswer text={m.text} />
                   </div>
-                )}
-                <Sources sources={m.sources || []} />
+                  {m.exercise && (
+                    <div className="rounded-xl border border-sky-100 bg-sky-50 p-3 text-sky-900">
+                      <p className="mb-1 text-xs font-semibold uppercase tracking-wide">{t("practice")}</p>
+                      <Markdown variant="chat" className="!text-sky-900">{m.exercise}</Markdown>
+                    </div>
+                  )}
+                  <Sources sources={m.sources || []} />
+                </>)}
               </div>
             </div>
           ))}
-          {busy && (
+          {busy && !streaming && (
             <div className="flex gap-2" role="status">
               <span className="flex h-8 w-8 shrink-0 items-center justify-center rounded-full bg-brand-100 text-brand-700"><SparklesIcon size={16} /></span>
               <div className="flex items-center gap-1 rounded-2xl rounded-tl-md border border-slate-200 bg-white px-4 py-3">

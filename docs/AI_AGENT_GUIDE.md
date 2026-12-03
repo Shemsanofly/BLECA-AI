@@ -47,6 +47,10 @@ Rules:
       `ingest_status` moves from `processing` to `ready` (or `failed` with
       `ingest_error`, which can be retried).
    d. `POST /api/v1/ai/tutor` with and without a covered question
+   e. `POST /api/v1/ai/tutor/stream` (what the web app uses): the answer arrives as
+      server-sent events — `delta` pieces of text, then one `done` event with the
+      saved reply (same shape as `/ai/tutor`), or `error` if it failed part-way.
+      If a proxy sits in front of the API, turn off response buffering for it.
 7. Review `ai_agent_runs` for latency, tokens and errors.
 
 ## 4. Test checklist (before any pilot)

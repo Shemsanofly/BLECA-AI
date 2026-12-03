@@ -1,14 +1,19 @@
 import asyncio
+import json
+import logging
 
 from fastapi import APIRouter, BackgroundTasks, Depends
+from fastapi.responses import StreamingResponse
 
 from app.agents import orchestrator
+from app.agents.base import AgentResult, AgentStreamError
 from app.core.security import CurrentUser, require_roles
 from app.schemas.agents import (ProfileAnalysis, ProfilingInput, RoadmapInput,
                                 TutorInput, TutorOutput)
 from app.services import course_management, ingestion, roadmap_service, tutor_service
 
 router = APIRouter(prefix="/ai", tags=["ai"])
+_log = logging.getLogger(__name__)
 
 
 @router.post("/profile-analysis", response_model=ProfileAnalysis)
@@ -31,6 +36,39 @@ async def ask_tutor(body: TutorInput, user: CurrentUser = Depends(require_roles(
                                       body.course_id, body.question, res.output)
     res.output.conversation_id = conv_id
     return res.output
+
+
+def _sse(event: str, data: dict) -> str:
+    """One server-sent event. json.dumps never emits raw newlines, so data stays on one line."""
+    return f"event: {event}\ndata: {json.dumps(data, ensure_ascii=False)}\n\n"
+
+
+@router.post("/tutor/stream")
+async def ask_tutor_stream(body: TutorInput, user: CurrentUser = Depends(require_roles("learner"))):
+    """Like POST /ai/tutor, but the answer arrives as server-sent events while it is written:
+    `delta` events carry text pieces ({"text": ...}); a final `done` event carries the saved
+    reply (same shape as POST /ai/tutor); `error` ({"detail": ...}) replaces `done` on failure.
+    Access, validation and usage-limit errors are ordinary HTTP errors sent before streaming."""
+    pieces = await orchestrator.stream("tutor", user, body.model_dump())
+
+    async def events():
+        try:
+            async for item in pieces:
+                if isinstance(item, AgentResult):
+                    out = item.output
+                    out.conversation_id = await asyncio.to_thread(
+                        tutor_service.save_turn, user.id, body.conversation_id, body.course_id, body.question, out)
+                    yield _sse("done", out.model_dump(mode="json"))
+                else:
+                    yield _sse("delta", {"text": item})
+        except AgentStreamError as e:
+            yield _sse("error", {"detail": str(e)})
+        except Exception:
+            _log.exception("Tutor stream failed after the answer was generated")
+            yield _sse("error", {"detail": "Could not save this conversation. Please try again."})
+
+    return StreamingResponse(events(), media_type="text/event-stream",
+                             headers={"Cache-Control": "no-cache, no-transform", "X-Accel-Buffering": "no"})
 
 
 @router.post("/materials/{material_id}/approve-and-ingest", status_code=202)

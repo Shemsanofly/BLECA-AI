@@ -6,7 +6,7 @@ import uuid
 from abc import ABC, abstractmethod
 from dataclasses import dataclass
 from datetime import datetime, timedelta, timezone
-from typing import Generic, TypeVar
+from typing import Any, AsyncIterator, Generic, TypeVar
 
 from fastapi import HTTPException
 from pydantic import BaseModel, ValidationError
@@ -26,6 +26,10 @@ _s = get_settings()
 class AgentResult(Generic[O]):
     output: O
     run_id: str
+
+
+class AgentStreamError(Exception):
+    """A streamed run failed after the response had started; the message is safe to show."""
 
 
 class BaseAgent(ABC, Generic[I, O]):
@@ -91,3 +95,78 @@ class BaseAgent(ABC, Generic[I, O]):
         await asyncio.to_thread(self._finish, run_id, out.model_dump(mode="json"),
                                 "success", None, usage, t0)
         return AgentResult(out, run_id)
+
+    # ---- streaming (optional; agents that support it override the two hooks) ----
+    async def prepare_stream(self, user: CurrentUser, inp: I, usage: Usage) -> Any:
+        """Checks and set-up before any output. May raise HTTPException."""
+        raise NotImplementedError(f"{self.name} does not stream")
+
+    def stream(self, prepared: Any, usage: Usage) -> AsyncIterator["str | O"]:
+        """Yield text pieces as they are generated, then the final output object."""
+        raise NotImplementedError(f"{self.name} does not stream")
+
+    async def execute_stream(self, user: CurrentUser, raw: dict) -> AsyncIterator["str | AgentResult[O]"]:
+        """Like execute(), but the answer arrives in pieces.
+
+        Permission, validation, the usage limit and prepare_stream() all run before this
+        returns, so those failures are ordinary HTTP errors sent before any output. The
+        returned iterator yields text pieces and finally the AgentResult; a failure after
+        that point raises AgentStreamError. The run record always ends as success, error
+        or blocked, including when the client disconnects part-way.
+        """
+        if not user.roles & self.allowed_roles:
+            raise HTTPException(403, "Insufficient permissions")
+        try:
+            inp = self.input_model.model_validate(raw)
+        except ValidationError as e:
+            raise HTTPException(422, e.errors(include_url=False))
+        run_id, usage = str(uuid.uuid4()), Usage()
+        await asyncio.to_thread(self._reserve, run_id, user.id, inp.model_dump(mode="json"))
+
+        t0 = time.perf_counter()
+        deadline = time.monotonic() + _s.ai_timeout_seconds
+        try:
+            prepared = await asyncio.wait_for(self.prepare_stream(user, inp, usage), _s.ai_timeout_seconds)
+        except HTTPException as e:
+            await asyncio.to_thread(self._finish, run_id, None, "blocked", str(e.detail), usage, t0)
+            raise
+        except Exception as e:
+            await asyncio.to_thread(self._finish, run_id, None, "error", repr(e)[:500], usage, t0)
+            raise HTTPException(502, "The AI service had a problem. Please try again.")
+        return self._stream_run(run_id, prepared, usage, t0, deadline)
+
+    async def _stream_run(self, run_id: str, prepared: Any, usage: Usage, t0: float,
+                          deadline: float) -> AsyncIterator["str | AgentResult[O]"]:
+        finished = False
+        pieces = self.stream(prepared, usage)
+        try:
+            while True:
+                remaining = deadline - time.monotonic()
+                if remaining <= 0:
+                    raise TimeoutError("AI response took too long")
+                try:
+                    item = await asyncio.wait_for(pieces.__anext__(), remaining)
+                except StopAsyncIteration:
+                    raise RuntimeError("The stream ended without a result")
+                if isinstance(item, self.output_model):
+                    await asyncio.to_thread(self._finish, run_id, item.model_dump(mode="json"),
+                                            "success", None, usage, t0)
+                    finished = True
+                    yield AgentResult(item, run_id)
+                    return
+                yield item
+        except HTTPException as e:
+            await asyncio.to_thread(self._finish, run_id, None, "blocked", str(e.detail), usage, t0)
+            finished = True
+            raise AgentStreamError(str(e.detail)) from e
+        except Exception as e:  # model error, timeout...
+            await asyncio.to_thread(self._finish, run_id, None, "error", repr(e)[:500], usage, t0)
+            finished = True
+            raise AgentStreamError("The AI service had a problem. Please try again.") from e
+        finally:
+            if not finished:  # the client went away (the task was cancelled) mid-answer
+                try:
+                    self._finish(run_id, None, "error", "Client disconnected before the answer finished",
+                                 usage, t0)
+                except Exception:
+                    pass

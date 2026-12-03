@@ -51,11 +51,27 @@ test("take the course quiz", async ({ page }) => {
   await expect(page.getByText("100%")).toBeVisible();
 });
 
+test("a tutor answer that fails part-way is removed and the question given back", async ({ page }) => {
+  await page.goto("/tutor");
+  const box = page.getByLabel("Ask a question…");
+  await box.fill("Is there an outage?");
+  await box.press("Enter");
+  await expect(page.getByText("names a value")).toBeVisible();
+  await expect(page.getByText("The AI service had a problem. Please try again.")).toBeVisible();
+  await expect(page.getByText("names a value")).toHaveCount(0);
+  await expect(box).toHaveValue("Is there an outage?");
+  await expect(page).toHaveURL(/\/tutor$/);
+});
+
 test("tutor answers cite sources, and history survives a reload", async ({ page }) => {
   await page.goto("/tutor");
   await page.getByLabel("Ask a question…").fill("What is a variable?");
   await page.getByLabel("Ask a question…").press("Enter");
+  // The answer appears while it is being written, then gains its badge and sources.
+  await expect(page.getByTestId("tutor-writing")).toBeVisible();
+  await expect(page.getByText("names a value")).toBeVisible();
   await expect(page.getByText("From course materials")).toBeVisible();
+  await expect(page.getByTestId("tutor-writing")).toHaveCount(0);
   await expect(page.getByText("Python handbook")).toBeVisible();
   await expect(page.getByText("p. 4")).toBeVisible();
   await expect(page).toHaveURL(/\/tutor\?c=cv1$/);

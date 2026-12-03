@@ -188,13 +188,24 @@ const server = http.createServer(async (req, res) => {
     db.bestScore = Math.max(db.bestScore ?? 0, score);
     return send(200, { score, passed: score >= 70, course_completed: false, pass_mark: 70, skills: [], feedback: score ? "Well done." : "Review variables.", strengths: [], gaps: [], short_answers_pending: false });
   }
-  if (p === "/ai/tutor") {
+  const tutorReply = () => {
     let conv = db.conversations.find((c) => c.id === body.conversation_id);
     if (!conv) { conv = { id: `cv${db.conversations.length + 1}`, course_id: body.course_id, created_at: new Date().toISOString(), messages: [] }; db.conversations.unshift(conv); }
     const reply = { answer: "A **variable** names a value, like `age = 21`.", grounded: true, source_chunk_ids: ["k1"], sources, practice_exercise: "Create a variable called `city`.", conversation_id: conv.id };
     conv.messages.push({ id: `${conv.id}-${conv.messages.length}`, role: "user", content: body.question, grounded: false, sources: [], practice_exercise: null, created_at: new Date().toISOString() },
       { id: `${conv.id}-${conv.messages.length + 1}`, role: "assistant", content: reply.answer, grounded: true, sources, practice_exercise: reply.practice_exercise, created_at: new Date().toISOString() });
-    return send(200, reply);
+    return reply;
+  };
+  if (p === "/ai/tutor") return send(200, tutorReply());
+  if (p === "/ai/tutor/stream") {
+    // Write the answer in pieces, like the real server. A question mentioning "outage" fails part-way.
+    res.writeHead(200, { "Content-Type": "text/event-stream", "Cache-Control": "no-cache" });
+    const event = (name, data) => res.write(`event: ${name}\ndata: ${JSON.stringify(data)}\n\n`);
+    const pieces = ["A **variable** ", "names a value, ", "like `age = 21`."];
+    for (const text of pieces) { event("delta", { text }); await new Promise((r) => setTimeout(r, 250)); }
+    if (/outage/i.test(body.question || "")) event("error", { detail: "The AI service had a problem. Please try again." });
+    else event("done", tutorReply());
+    return res.end();
   }
   if (p === "/tutor/conversations") return send(200, db.conversations.map((c) => ({ id: c.id, course_id: c.course_id, course_title: null, title: c.messages[0]?.content || "", created_at: c.created_at, last_message_at: c.created_at })));
   if ((m = p.match(/^\/tutor\/conversations\/(\w+)$/))) {
