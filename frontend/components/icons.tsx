@@ -37,13 +37,15 @@ export const ClipboardIcon = make(<><rect x="5" y="4" width="14" height="17" rx=
 
 export const BellIcon = make(<><path d="M6 8a6 6 0 1 1 12 0c0 7 3 9 3 9H3s3-2 3-9" /><path d="M10.3 21a1.94 1.94 0 0 0 3.4 0" /></>);
 
-export function Logo({ className = "" }: { className?: string }) {
+/** `compact`: on the narrowest phones show only the mark. Use it only where the logo sits
+ *  inside a link with an aria-label, so the name is still announced. */
+export function Logo({ className = "", compact = false }: { className?: string; compact?: boolean }) {
   return (
-    <span className={`inline-flex items-center gap-2 font-bold tracking-tight text-slate-900 ${className}`}>
-      <span className="flex h-8 w-8 items-center justify-center rounded-lg bg-gradient-to-br from-brand-500 to-brand-700 text-white shadow-sm">
+    <span className={`inline-flex shrink-0 items-center gap-2 whitespace-nowrap font-bold tracking-tight text-slate-900 ${className}`}>
+      <span className="flex h-8 w-8 shrink-0 items-center justify-center rounded-lg bg-gradient-to-br from-brand-500 to-brand-700 text-white shadow-sm">
         <SparklesIcon size={18} />
       </span>
-      <span>BLECA <span className="text-brand-700">AI</span></span>
+      <span className={compact ? "max-[359px]:hidden" : undefined}>BLECA <span className="text-brand-700">AI</span></span>
     </span>
   );
 }

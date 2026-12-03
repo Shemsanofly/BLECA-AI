@@ -82,8 +82,8 @@ export default function AppLayout({ children }: { children: React.ReactNode }) {
       {pageTitle}
       <div className="flex min-h-screen flex-col">
         <header className="sticky top-0 z-30 print:hidden border-b border-slate-200/70 bg-white/85 backdrop-blur">
-          <div className="mx-auto flex max-w-5xl items-center justify-between gap-4 px-4 py-2.5">
-            <Link href="/dashboard" aria-label="BLECA AI"><Logo /></Link>
+          <div className="mx-auto flex max-w-5xl items-center justify-between gap-2 px-4 py-2.5 sm:gap-4">
+            <Link href="/dashboard" aria-label="BLECA AI"><Logo compact /></Link>
             <nav aria-label={t("menu")} className="hidden items-center gap-1 md:flex">
               {nav.map((n) => (
                 <Link key={n.href} href={n.href} aria-current={isActive(n.href) ? "page" : undefined}
@@ -92,7 +92,7 @@ export default function AppLayout({ children }: { children: React.ReactNode }) {
                 </Link>
               ))}
             </nav>
-            <div className="flex items-center gap-2">
+            <div className="flex items-center gap-1 sm:gap-2">
               <NotificationBell />
               <Link href="/account" aria-label={t("account")} title={t("account")} aria-current={isActive("/account") ? "page" : undefined}
                 className={`flex h-9 w-9 items-center justify-center rounded-lg hover:bg-slate-100 ${isActive("/account") ? "bg-brand-50 text-brand-700" : "text-slate-700"}`}>
