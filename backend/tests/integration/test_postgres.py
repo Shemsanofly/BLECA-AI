@@ -185,6 +185,41 @@ def test_quiz_pass_and_lessons_complete_the_course_and_issue_a_certificate(pg):
     assert certificate_service.verify(cert["code"])["learner_name"] == "Amina Juma"
 
 
+def test_course_analytics_count_progress_and_quiz_results_for_course_staff_only(pg):
+    from fastapi import HTTPException
+    from app.services import assessment_service, course_analytics, course_management as cm, course_service
+    db = pg["db"]
+    admin = _person(db, "Admin", ("admin",))
+    amina, baraka = _person(db, "Amina"), _person(db, "Baraka")
+    course = _course(db, status="draft", title="Data Basics")
+    module = cm.add_module(admin, {"admin"}, course, "Spreadsheets")["id"]
+    first = cm.add_lesson(admin, {"admin"}, course, module, "Cells", "A cell holds one value.")["id"]
+    cm.add_lesson(admin, {"admin"}, course, module, "Formulas", "Formulas start with =.")
+    cm.save_course_quiz(admin, {"admin"}, course, {"title": "Check", "pass_mark": 50, "questions": [
+        {"type": "mcq", "prompt": "What does a cell hold?", "options": [{"id": "a", "text": "One value"}, {"id": "b", "text": "A row"}],
+         "correct_answer": "a", "points": 1}]})
+    cm.publish_course(admin, course)
+    for learner in (amina, baraka):
+        db.table("enrollments").insert({"learner_id": learner, "course_id": course}).execute()
+    course_service.complete_lesson(amina, course, first)
+    attempt = assessment_service.start_course_quiz(amina, course)
+    assessment_service.store_answers(amina, attempt["attempt_id"], {attempt["questions"][0]["id"]: "b"})
+    assessment_service.finalize(amina, attempt["attempt_id"], None)
+
+    stats = course_analytics.get_course_analytics(admin, {"admin"}, course)
+    assert (stats["enrolled"], stats["started"], stats["completed"]) == (2, 1, 0)
+    assert [(row["title"], row["completed"]) for row in stats["lessons"]] == [("Cells", 1), ("Formulas", 0)]
+    assert sum(week["enrolled"] for week in stats["weekly"]) == 2
+    quiz = stats["quiz"]
+    assert (quiz["learners_attempted"], quiz["learners_passed"], quiz["average_best_score"]) == (1, 0, 0.0)
+    assert quiz["questions"][0]["answered"] == 1 and quiz["questions"][0]["percent_correct"] == 0.0
+
+    outsider = _person(db, "Other instructor", ("instructor",))
+    with pytest.raises(HTTPException) as refused:
+        course_analytics.get_course_analytics(outsider, {"instructor"}, course)
+    assert refused.value.status_code == 403
+
+
 # ---------- written-answer review (jsonb grades) ----------
 
 def test_written_answers_wait_for_review_then_staff_grades_update_the_score(pg):

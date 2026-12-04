@@ -32,6 +32,11 @@ an AI tutor. See [DEPLOY.md](DEPLOY.md) to get running and
   can be reordered and deleted while a course is a draft, and the editor warns
   before unsaved changes are lost. "Preview as learner" opens the saved course in the
   learner layout, with the quiz marked on the spot, without recording progress.
+- Course staff can open a course's analytics. They show enrolments and completions
+  for each of the last eight weeks, the share of learners who finish each lesson
+  (with the biggest drop highlighted), the quiz pass rate based on each learner's
+  best score, and which questions are missed most. Only totals and percentages are
+  shown; no learner is named.
 - Admins can publish, archive and restore courses, and find people by email or
   name to add or remove their roles. Publishing needs a lesson with content and a
   saved course quiz, because learners complete a course by passing its quiz; the

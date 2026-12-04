@@ -183,3 +183,36 @@ test("preview a course as a learner, including the quiz, without saving anything
   await expect(preview).toHaveURL(/\/admin\/courses\?course=ac1$/);
   await expect(preview.getByLabel("Module title", { exact: true }).first()).toHaveValue("Spreadsheets");
 });
+
+test("course analytics show progress, where learners stop and the hardest questions", async ({ page }) => {
+  await page.goto("/admin/courses");
+  await page.getByRole("button", { name: /Data Basics/ }).click();
+  await page.getByRole("link", { name: "Analytics" }).click();
+  await expect(page).toHaveURL(/\/admin\/courses\/ac1\/analytics$/);
+  const main = page.getByRole("main");
+  await expect(main.getByRole("heading", { level: 1, name: "Data Basics" })).toBeVisible();
+  await expect(main.getByText("Enrolled learners", { exact: true })).toBeVisible();
+  await expect(main.getByText("55.6%")).toBeVisible();
+  await expect(main.getByText("5 of 9 who took it")).toBeVisible();
+
+  const stops = main.getByRole("region", { name: "Where learners stop" });
+  await expect(stops.getByRole("listitem").first()).toContainText("Cells and rows");
+  await expect(stops.getByRole("listitem").nth(1)).toContainText("Biggest drop: 37.5 points below the lesson before");
+
+  // Hardest question first, flagged.
+  const quiz = main.getByRole("region", { name: "Quiz results" });
+  await expect(quiz.getByRole("listitem").first()).toContainText("What does a cell hold?");
+  await expect(quiz.getByRole("listitem").first()).toContainText("Most learners miss this");
+  await expect(quiz.getByRole("listitem").nth(1)).not.toContainText("Most learners miss this");
+
+  // Every weekly value is reachable without hovering: by keyboard focus and in the table view.
+  const weeks = main.getByRole("region", { name: "New enrolments per week" });
+  await expect(weeks.getByRole("img")).toHaveCount(8);
+  await weeks.getByRole("img").nth(4).focus();
+  await expect(weeks.getByText("6 enrolled", { exact: true })).toBeVisible();
+  await weeks.getByText("Show as a table").click();
+  await expect(weeks.getByRole("table").getByRole("row")).toHaveCount(9);
+
+  await page.getByRole("link", { name: "Back to editor" }).click();
+  await expect(page.getByLabel("Module title", { exact: true }).first()).toHaveValue("Spreadsheets");
+});

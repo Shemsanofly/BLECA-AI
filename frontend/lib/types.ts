@@ -48,3 +48,15 @@ export interface AppNotification { id: string; kind: NotificationKind; params: R
 export interface NotificationList { items: AppNotification[]; unread: number; email_enabled: boolean; email_notifications: boolean }
 export interface WrittenFeedback { prompt: string; answer: unknown; max: number; points: number | null; source: string | null; comment: string | null }
 export interface ResultItem { id: string; assessment_title: string; assessment_type: "placement" | "quiz" | "assignment" | null; course_id: string | null; course_title: string | null; score: number | null; pass_mark: number | null; passed: boolean | null; submitted_at: string; needs_review: boolean; reviewed_at: string | null; written: WrittenFeedback[] }
+export interface CourseAnalytics {
+  course_id: string; title: string; status: ManagedCourse["status"];
+  enrolled: number; started: number; completed: number; completion_rate: number; average_progress: number; lesson_count: number;
+  weekly: { week_start: string; enrolled: number; completed: number }[];
+  lessons: { id: string; title: string; module_title: string; completed: number; percent: number }[];
+  quiz: {
+    title: string; pass_mark: number; attempts: number; learners_attempted: number; learners_passed: number; pass_rate: number;
+    average_best_score: number | null;
+    questions: { id: string; prompt: string; position: number; answered: number; correct: number; percent_correct: number }[];
+  } | null;
+  generated_at: string;
+}

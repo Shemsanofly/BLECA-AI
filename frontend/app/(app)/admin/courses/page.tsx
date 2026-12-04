@@ -1,13 +1,14 @@
 "use client";
 
 import { useCallback, useEffect, useRef, useState } from "react";
+import Link from "next/link";
 import { api, patch, post, put } from "@/lib/api";
 import { useMe } from "@/lib/me";
 import { useT } from "@/lib/i18n";
 import type { TranslationKey } from "@/lib/i18n";
 import type { CourseLesson, CourseModule, ManagedCourse } from "@/lib/types";
 import { Badge, BackLink, Button, buttonClass, Card, EmptyState, Field, Input, Label, PageHeader, ProgressBar, Select, Skeleton, Spinner, Textarea, Toast } from "@/components/ui";
-import { AlertIcon, BookIcon, CheckIcon, ChevronDownIcon, EyeIcon, ClipboardIcon, InfoIcon, LayersIcon, LockIcon, PlusIcon, SearchIcon, SettingsIcon, TrashIcon, XIcon } from "@/components/icons";
+import { AlertIcon, BookIcon, ChartIcon, CheckIcon, ChevronDownIcon, EyeIcon, ClipboardIcon, InfoIcon, LayersIcon, LockIcon, PlusIcon, SearchIcon, SettingsIcon, TrashIcon, XIcon } from "@/components/icons";
 import { CourseCover } from "@/components/course-cover";
 import { MarkdownEditor } from "@/components/markdown-editor";
 import { useConfirm } from "@/components/confirm";
@@ -650,6 +651,9 @@ export default function CourseManagementPage() {
                         <a href={`/admin/courses/${encodeURIComponent(course.id)}/preview`} target="_blank" rel="noopener" className={buttonClass("outline")}>
                           <EyeIcon size={16} />{t("previewAsLearner")}<span className="sr-only"> {t("opensInNewTab")}</span>
                         </a>
+                        <Link href={`/admin/courses/${encodeURIComponent(course.id)}/analytics`} className={buttonClass("outline")}>
+                          <ChartIcon size={16} />{t("analytics")}
+                        </Link>
                         {isAdmin && <>
                         {course.status === "draft" && <Button type="button" loading={isBusy("structure:publish")} disabled={structureBusy || publishBlocked}
                           aria-describedby={publishBlocked ? "publish-blocked" : undefined} onClick={() => setStatus("publish")}><CheckIcon size={16} />{t("publishCourse")}</Button>}

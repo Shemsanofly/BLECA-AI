@@ -60,6 +60,9 @@ test("staff and mentor pages", async ({ page, context }) => {
   await page.goto("/admin/courses/ac1/preview");
   await expect(page.getByText("Learner preview")).toBeVisible();
   await audit(page, "learner preview");
+  await page.goto("/admin/courses/ac1/analytics");
+  await expect(page.getByRole("heading", { name: "Where learners stop" })).toBeVisible();
+  await audit(page, "course analytics");
 
   await context.clearCookies();
   await logIn(page, "mentor");

@@ -329,6 +329,24 @@ const server = http.createServer(async (req, res) => {
     if (req.method === "PATCH") Object.assign(ac, body);
     return send(200, ac);
   }
+  if (p === "/admin/courses/ac1/analytics") {
+    const week = (i) => { const d = new Date(Date.UTC(2026, 9, 12 + 7 * i)); return d.toISOString().slice(0, 10); };
+    return send(200, {
+      course_id: ac.id, title: ac.title, status: ac.status, enrolled: 24, started: 18, completed: 5,
+      completion_rate: 20.8, average_progress: 46.2, lesson_count: 2,
+      weekly: [2, 3, 1, 4, 6, 3, 5, 0].map((n, i) => ({ week_start: week(i), enrolled: n, completed: [0, 0, 0, 1, 1, 0, 2, 1][i] })),
+      lessons: [
+        { id: "al1", title: "Cells and rows", module_title: "Spreadsheets", completed: 18, percent: 75 },
+        { id: "al2", title: "Formulas", module_title: "Spreadsheets", completed: 9, percent: 37.5 },
+      ],
+      quiz: { title: "Spreadsheet check", pass_mark: 70, attempts: 14, learners_attempted: 9, learners_passed: 5, pass_rate: 55.6, average_best_score: 68.4,
+        questions: [
+          { id: "q1", prompt: "Which symbol starts a formula?", position: 1, answered: 14, correct: 12, percent_correct: 85.7 },
+          { id: "q2", prompt: "What does a cell hold?", position: 2, answered: 14, correct: 5, percent_correct: 35.7 },
+        ] },
+      generated_at: "2026-12-03T12:00:00Z",
+    });
+  }
   if (p === "/admin/courses/ac1/assessment") {
     if (req.method === "PUT") db.adminQuiz = body;
     return send(200, db.adminQuiz);

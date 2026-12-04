@@ -13,6 +13,7 @@ from app.schemas.course_management import (
     ModuleUpdateIn,
     ReorderIn,
 )
+from app.services import course_analytics
 from app.services import course_management as svc
 from app.services.course_management_rules import MAX_PDF_BYTES
 
@@ -33,6 +34,11 @@ async def create_course(body: CourseCreateIn, user: CurrentUser = staff):
 @router.get("/{course_id}")
 async def get_course(course_id: str, user: CurrentUser = staff):
     return await asyncio.to_thread(svc.get_course, user.id, user.roles, course_id)
+
+
+@router.get("/{course_id}/analytics")
+async def get_analytics(course_id: str, user: CurrentUser = staff):
+    return await asyncio.to_thread(course_analytics.get_course_analytics, user.id, user.roles, course_id)
 
 
 @router.get("/{course_id}/assessment")
