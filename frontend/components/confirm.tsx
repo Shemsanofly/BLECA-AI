@@ -52,7 +52,7 @@ export function ConfirmProvider({ children }: { children: React.ReactNode }) {
       <dialog ref={dialog} role="alertdialog" aria-labelledby="confirm-title" aria-describedby={opts?.body ? "confirm-body" : undefined}
         onCancel={(e) => { e.preventDefault(); close(false); }}
         onClick={(e) => { if (e.target === e.currentTarget) close(false); }}
-        className="m-auto w-[calc(100%-2rem)] max-w-md rounded-2xl border border-slate-200 bg-white p-0 text-slate-900 shadow-pop backdrop:bg-ink/40 backdrop:backdrop-blur-[2px] open:animate-scale-in">
+        className="m-auto w-[calc(100%-2rem)] max-w-md rounded-2xl border border-slate-200 bg-white p-0 text-slate-900 shadow-pop backdrop:bg-night/50 backdrop:backdrop-blur-[2px] open:animate-scale-in">
         {opts && (
           <div className="p-5 sm:p-6">
             <div className="flex gap-4">

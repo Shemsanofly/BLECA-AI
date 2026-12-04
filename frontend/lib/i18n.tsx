@@ -412,6 +412,12 @@ const en = {
   errorTimeout: "The server took too long to answer. Please try again.",
   errorUnavailable: "The service is briefly unavailable. Please try again in a minute.",
   serverStarting: "Still loading. If the server was asleep it can take up to a minute to start.",
+  darkTheme: "Dark theme",
+  appearance: "Appearance",
+  appearanceHint: "Saved on this device.",
+  themeSystem: "Match this device",
+  themeLight: "Light",
+  themeDark: "Dark",
 } as const;
 
 export type Dictionary = Record<keyof typeof en, string>;

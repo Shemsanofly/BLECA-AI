@@ -121,7 +121,7 @@ export default function CourseDetailPage() {
 
       {allLessonsDone && (
         <Card className="flex animate-fade-in flex-col items-start gap-4 border-sun-200 bg-gradient-to-br from-sun-50 to-white sm:flex-row sm:items-center">
-          <span className="flex h-12 w-12 shrink-0 animate-pop items-center justify-center rounded-xl bg-sun-400 text-ink shadow-card"><TrophyIcon size={24} /></span>
+          <span className="flex h-12 w-12 shrink-0 animate-pop items-center justify-center rounded-xl bg-sun-400 text-night shadow-card"><TrophyIcon size={24} /></span>
           <div className="min-w-0 flex-1">
             <p className="font-display text-lg font-medium text-slate-900">{t("allLessonsDoneTitle")}</p>
             <p className="text-sm text-slate-600">

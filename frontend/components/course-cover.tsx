@@ -22,7 +22,7 @@ export function CourseCover({ title, className = "", size = "md" }: { title: str
   const route = ROUTES[(h >> 3) % ROUTES.length];
   const letter = title.trim().charAt(0).toUpperCase() || "B";
   return (
-    <div aria-hidden="true" className={`relative overflow-hidden ${p.bg} ${className}`}>
+    <div aria-hidden="true" className={`light-scope relative overflow-hidden ${p.bg} dark:brightness-90 ${className}`}>
       <svg viewBox="0 0 260 110" preserveAspectRatio="none" className={`absolute inset-0 h-full w-full ${p.line}`}>
         <path d={route} fill="none" stroke="currentColor" strokeWidth="2.5" strokeDasharray="1 9" strokeLinecap="round" />
       </svg>

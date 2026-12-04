@@ -4,6 +4,7 @@ import { useT } from "@/lib/i18n";
 import { PageTitle } from "@/lib/use-title";
 import { ArrowLeftIcon, AwardIcon, BookIcon, CheckIcon, Logo, MapIcon, SparklesIcon } from "./icons";
 import { LanguageToggle } from "./language-toggle";
+import { ThemeToggle } from "./theme-toggle";
 
 /** Sign-in, sign-up, password and verification screens: the form on the left, a quiet brand panel on wide screens. */
 export function AuthShell({ title, subtitle, children, footer, aside = true }: { title: string; subtitle?: string; children: React.ReactNode; footer?: React.ReactNode; aside?: boolean }) {
@@ -14,7 +15,7 @@ export function AuthShell({ title, subtitle, children, footer, aside = true }: {
       <div className="flex min-h-screen flex-col">
         <header className="flex items-center justify-between px-5 py-5 sm:px-8">
           <Link href="/" aria-label="BLECA AI" className="rounded-lg"><Logo /></Link>
-          <LanguageToggle />
+          <span className="flex items-center"><LanguageToggle /><ThemeToggle /></span>
         </header>
         <main id="main" className="mx-auto flex w-full max-w-[400px] flex-1 flex-col justify-center px-5 pb-16 pt-4">
           {/* Shown at once, without an entrance animation, so the title appears as soon as the page does. */}
@@ -45,7 +46,7 @@ function AuthAside() {
     { icon: AwardIcon, label: t("stepCertificate"), done: false },
   ];
   return (
-    <aside aria-hidden="true" className="relative hidden overflow-hidden bg-ink p-12 text-white lg:flex lg:flex-col lg:justify-between">
+    <aside aria-hidden="true" className="light-scope relative hidden overflow-hidden bg-ink p-12 text-white dark:border-l dark:border-white/10 lg:flex lg:flex-col lg:justify-between">
       <div className="bg-grain pointer-events-none absolute inset-0 opacity-[0.35] invert" />
       <div className="pointer-events-none absolute -right-20 -top-20 h-80 w-80 rounded-full bg-brand-600/40 blur-3xl" />
       <div className="pointer-events-none absolute -bottom-24 -left-16 h-72 w-72 rounded-full bg-sun-500/20 blur-3xl" />

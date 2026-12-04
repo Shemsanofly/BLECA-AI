@@ -6,6 +6,7 @@ import { PRIVACY, PRIVACY_UPDATED } from "@/lib/privacy-content";
 import { PageTitle } from "@/lib/use-title";
 import { Logo } from "@/components/icons";
 import { LanguageToggle } from "@/components/language-toggle";
+import { ThemeToggle } from "@/components/theme-toggle";
 
 export default function PrivacyPage() {
   const { t, lang } = useT();
@@ -16,7 +17,7 @@ export default function PrivacyPage() {
       <PageTitle title={t("privacyNotice")} />
       <header className="mx-auto flex max-w-3xl items-center justify-between px-4 py-4">
         <Link href="/" aria-label="BLECA AI"><Logo /></Link>
-        <LanguageToggle />
+        <span className="flex items-center"><LanguageToggle /><ThemeToggle /></span>
       </header>
       <main id="main" className="mx-auto max-w-3xl space-y-6 px-4 pb-16">
         <div>

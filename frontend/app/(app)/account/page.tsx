@@ -8,6 +8,7 @@ import { sb } from "@/lib/supabase";
 import { useT } from "@/lib/i18n";
 import type { NotificationList } from "@/lib/types";
 import { LanguageToggle } from "@/components/language-toggle";
+import { ThemePicker } from "@/components/theme-toggle";
 import { Avatar, Button, ErrorText, Field, Input, PageHeader } from "@/components/ui";
 import { DownloadIcon, TrashIcon } from "@/components/icons";
 
@@ -67,6 +68,11 @@ export default function AccountPage() {
         <section className={row} aria-labelledby="acc-lang">
           <div><h2 id="acc-lang" className="font-semibold text-slate-900">{t("language")}</h2></div>
           <div><LanguageToggle className="border border-slate-200 bg-white shadow-card" /></div>
+        </section>
+
+        <section className={row} aria-labelledby="acc-theme">
+          <div><h2 id="acc-theme" className="font-semibold text-slate-900">{t("appearance")}</h2></div>
+          <div><ThemePicker /></div>
         </section>
 
         <section className={row} aria-labelledby="acc-notif">

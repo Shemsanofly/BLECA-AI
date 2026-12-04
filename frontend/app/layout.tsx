@@ -4,6 +4,7 @@ import localFont from "next/font/local";
 import { I18nProvider } from "@/lib/i18n";
 import { Connection } from "@/components/connection";
 import { ConfirmProvider } from "@/components/confirm";
+import { themeScript } from "@/lib/theme";
 
 // Self-hosted (Latin subset, SIL Open Font License) so builds and first paint never depend
 // on a third-party font service. See app/fonts/README.md.
@@ -23,11 +24,16 @@ export const metadata: Metadata = {
   icons: { icon: "/icons/icon.svg", apple: "/icons/apple-touch-icon.png" },
   appleWebApp: { capable: true, title: "BLECA", statusBarStyle: "default" },
 };
-export const viewport: Viewport = { width: "device-width", initialScale: 1, themeColor: "#155a44" };
+export const viewport: Viewport = {
+  width: "device-width", initialScale: 1,
+  themeColor: [{ media: "(prefers-color-scheme: light)", color: "#155a44" }, { media: "(prefers-color-scheme: dark)", color: "#151412" }],
+};
 
 export default function RootLayout({ children }: { children: React.ReactNode }) {
   return (
-    <html lang="en" className={`${sans.variable} ${display.variable}`}>
+    // The theme script adds "dark" to <html> before React loads, so its class can differ.
+    <html lang="en" className={`${sans.variable} ${display.variable}`} suppressHydrationWarning>
+      <head><script dangerouslySetInnerHTML={{ __html: themeScript }} /></head>
       <body><I18nProvider><ConfirmProvider><Connection />{children}</ConfirmProvider></I18nProvider></body>
     </html>
   );

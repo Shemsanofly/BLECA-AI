@@ -9,7 +9,7 @@ export function CertificateView({ cert }: { cert: Certificate }) {
   const { t, lang } = useT();
   const verifyUrl = typeof window !== "undefined" ? `${window.location.origin}/verify/${cert.code}` : `/verify/${cert.code}`;
   return (
-    <article className="certificate relative mx-auto max-w-3xl overflow-hidden rounded-2xl border-4 border-double border-brand-700 bg-white p-8 text-center shadow-card sm:p-12">
+    <article className="light-scope certificate relative mx-auto max-w-3xl overflow-hidden rounded-2xl border-4 border-double border-brand-700 bg-white p-8 text-center shadow-card sm:p-12">
       <div className="mb-6 flex justify-center"><Logo /></div>
       <TrophyIcon size={40} className="mx-auto text-brand-700" />
       <p className="mt-3 text-sm font-semibold uppercase tracking-[0.2em] text-brand-800">{t("certificateOf")}</p>

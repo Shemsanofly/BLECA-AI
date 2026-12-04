@@ -5,7 +5,7 @@ marigold accent, rather than a generic SaaS template. BLECA's signature motif is
 learning path climbing towards a sun. It appears in the logo, the course covers, the hero and
 empty states.
 
-## Tokens (`frontend/tailwind.config.ts`)
+## Tokens (`frontend/tailwind.config.ts`, values in `frontend/app/globals.css`)
 
 | Token | Use |
 | --- | --- |
@@ -14,7 +14,24 @@ empty states.
 | `brand-*` (forest green, main `brand-700` `#155a44`) | Actions, links, active navigation, progress |
 | `sun-*` (marigold) | Achievements, highlights, "needs attention". Never body text |
 | `slate-*` | Re-tuned to warm neutrals, so every existing `slate-*` class follows the theme. `slate-500` and darker meet WCAG AA as text |
+| `night` `#13201a` | Fixed dark (never changes with the theme): text on marigold, modal backdrops, code blocks |
 | `shadow-card` / `shadow-lift` / `shadow-pop` | Resting cards / hovered cards / floating layers (menus, dialogs, toasts) |
+
+## Light and dark themes
+
+Every colour token is a CSS variable with a light and a dark value, so the same classes work in
+both themes and new pages get dark mode for free. In the dark theme, `white` is the card surface,
+`paper` the page and `ink` the strongest text; the other scales are mirrored (`red-50` stays a soft
+tint, `red-700` stays readable text) and the marigold accent stays bright. Text steps (500 and up)
+keep at least 4.5:1 contrast on dark cards.
+
+- People pick Light, Dark or "Match this device" on the Account page, or flip it with the sun/moon
+  button beside the language switch. The choice is kept on the device (`lib/theme.tsx`); a small
+  script in `<head>` applies it before the first paint, so a dark page never flashes light.
+- Add `light-scope` to an element that should look the same in both themes: dark spotlight panels
+  (`bg-ink text-white`), course covers and certificates. Inside it, every class uses light values.
+- Avoid hard-coded hex colours in components; if one is needed, check it in both themes.
+- Printing always uses the light palette.
 
 ## Type
 
@@ -48,4 +65,5 @@ empty states.
 - Motion is short (150–700 ms), eased, and switched off under `prefers-reduced-motion`.
 - Focus rings are always visible for keyboard users; touch targets are at least 36 px (44 px for
   primary actions).
-- The Playwright suite runs axe (WCAG 2.1 A/AA) on every page, on desktop and phone sizes.
+- The Playwright suite runs axe (WCAG 2.1 A/AA) on every page, on desktop and phone sizes, in
+  both the light and dark themes.

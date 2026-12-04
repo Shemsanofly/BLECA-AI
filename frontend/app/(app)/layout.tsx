@@ -13,6 +13,7 @@ import {
   ShieldIcon, UserIcon, UsersIcon, WifiOffIcon, XIcon,
 } from "@/components/icons";
 import { LanguageToggle } from "@/components/language-toggle";
+import { ThemeToggle } from "@/components/theme-toggle";
 import { NotificationBell } from "@/components/notification-bell";
 import { Avatar, Button, PageSkeleton, Skeleton } from "@/components/ui";
 
@@ -164,7 +165,7 @@ export default function AppLayout({ children }: { children: React.ReactNode }) {
               <span className="sr-only">{t("account")}</span>
             </Link>
             <div className="mt-2 flex items-center justify-between gap-1">
-              <LanguageToggle />
+              <span className="flex items-center"><LanguageToggle /><ThemeToggle /></span>
               <Button variant="ghost" size="sm" onClick={signOut}><LogOutIcon size={16} />{t("signOut")}</Button>
             </div>
           </div>
@@ -231,7 +232,7 @@ function MobileMenu({ onClose, name, me, signOut, children }: { onClose: () => v
   }, [onClose]);
   return (
     <div className="fixed inset-0 z-50 lg:hidden" role="dialog" aria-modal="true" aria-label={t("accountMenu")}>
-      <div className="absolute inset-0 animate-fade-in bg-ink/40 backdrop-blur-[2px]" onClick={onClose} />
+      <div className="absolute inset-0 animate-fade-in bg-night/50 backdrop-blur-[2px]" onClick={onClose} />
       <div ref={panel} className="absolute inset-y-0 right-0 flex w-[86%] max-w-sm animate-slide-in-right flex-col bg-white shadow-pop">
         <div className="flex items-center justify-between border-b border-slate-200 px-4 py-3">
           <div className="flex min-w-0 items-center gap-3">
@@ -252,7 +253,7 @@ function MobileMenu({ onClose, name, me, signOut, children }: { onClose: () => v
           </div>
         </nav>
         <div className="pb-safe flex items-center justify-between gap-2 border-t border-slate-200 p-3">
-          <LanguageToggle />
+          <span className="flex items-center"><LanguageToggle /><ThemeToggle /></span>
           <Button variant="ghost" size="sm" onClick={signOut}><LogOutIcon size={16} />{t("signOut")}</Button>
         </div>
       </div>

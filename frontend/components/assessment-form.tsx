@@ -20,7 +20,7 @@ function ScoreRing({ score, passed }: { score: number; passed?: boolean | null }
   const color = passed === false ? "#d97706" : "#059669";
   return (
     <div className="relative mx-auto h-32 w-32 animate-pop" role="img" aria-label={`${pct}%`}>
-      <div className="h-full w-full rounded-full" style={{ background: `conic-gradient(${color} ${shown * 3.6}deg, #e2e8f0 0deg)` }} />
+      <div className="h-full w-full rounded-full" style={{ background: `conic-gradient(${color} ${shown * 3.6}deg, rgb(var(--slate-200)) 0deg)` }} />
       <div className="absolute inset-3 flex items-center justify-center rounded-full bg-white">
         <span className="text-3xl font-bold tabular-nums text-slate-900" aria-hidden="true">{Math.round(shown)}%</span>
       </div>

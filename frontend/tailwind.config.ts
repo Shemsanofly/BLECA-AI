@@ -6,26 +6,24 @@ import type { Config } from "tailwindcss";
  * - slate: re-tuned to warm "paper" neutrals so every existing slate-* class picks up the
  *   new tone. 500 and darker meet WCAG AA as text on white and on the paper background.
  * - sun: marigold accent, used sparingly for highlights and achievements (never for body text).
+ * Each colour has a light and a dark value (CSS variables in app/globals.css).
  */
+const color = (name: string) => `rgb(var(--${name}) / <alpha-value>)`;
+const scale = (name: string) =>
+  Object.fromEntries([50, 100, 200, 300, 400, 500, 600, 700, 800, 900, 950].map((step) => [step, color(`${name}-${step}`)]));
+
 const config: Config = {
+  darkMode: "class",
   content: ["./app/**/*.{ts,tsx}", "./components/**/*.{ts,tsx}", "./lib/**/*.{ts,tsx}"],
   theme: {
     extend: {
+      // Values live in app/globals.css as CSS variables, with a light and a dark set.
       colors: {
-        brand: {
-          50: "#eff7f3", 100: "#d8ede3", 200: "#b2dbc8", 300: "#80c0a5", 400: "#4fa282",
-          500: "#2b8565", 600: "#1b6c51", 700: "#155a44", 800: "#114a39", 900: "#0e3d2f", 950: "#07241b",
-        },
-        slate: {
-          50: "#f9f8f5", 100: "#f2f0eb", 200: "#e5e2da", 300: "#d3cfc5", 400: "#a9a397",
-          500: "#736d61", 600: "#575249", 700: "#433f38", 800: "#2a2723", 900: "#1b1a17", 950: "#0f0e0c",
-        },
-        sun: {
-          50: "#fff8e6", 100: "#feedbf", 200: "#fdd98a", 300: "#fbc25a", 400: "#f5a524",
-          500: "#e08b0b", 600: "#b86d06", 700: "#8f5309", 800: "#6b3f0b",
-        },
-        paper: "#f6f4ef",
-        ink: "#13201a",
+        brand: scale("brand"), slate: scale("slate"), sun: scale("sun"),
+        red: scale("red"), amber: scale("amber"), sky: scale("sky"), violet: scale("violet"),
+        white: color("white"), paper: color("paper"), ink: color("ink"),
+        // Stays dark in both themes, e.g. for text on the marigold accent.
+        night: "#13201a",
       },
       fontFamily: {
         sans: ["var(--font-sans)", "ui-sans-serif", "system-ui", "-apple-system", "Segoe UI", "Roboto", "Arial", "sans-serif"],

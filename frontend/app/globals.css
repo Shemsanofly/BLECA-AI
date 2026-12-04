@@ -2,7 +2,52 @@
 @tailwind components;
 @tailwind utilities;
 
+/*
+ * Colour palette. Every colour class (bg-white, text-slate-700, bg-brand-700, ...) reads
+ * one of these variables (as "r g b" so opacity modifiers like bg-white/70 work), and
+ * the .dark class on <html> swaps in the dark values (see lib/theme.tsx).
+ *
+ * Dark values: neutrals are tuned by hand (white = card surface, paper = page, ink =
+ * strongest text); the other scales are mirrored (50 <-> 950, 100 <-> 900, ...) with the
+ * lightest tints blended toward the card surface, so "bg-red-50 text-red-700" stays a
+ * soft tint with readable text in both themes. The marigold accent (sun 400/500) stays
+ * bright. Contrast of text steps (500 and up) on the dark card surface is at least 4.5:1.
+ *
+ * .light-scope keeps the light palette inside one element in either theme: for things
+ * designed as dark panels or printed documents (spotlight cards, certificates, badges
+ * with dark text on marigold). .dark-scope does the reverse.
+ */
 @layer base {
+  :root, .light-scope {
+    --white: 255 255 255;
+    --paper: 246 244 239;
+    --ink: 19 32 26;
+    --brand-50: 239 247 243; --brand-100: 216 237 227; --brand-200: 178 219 200; --brand-300: 128 192 165; --brand-400: 79 162 130; --brand-500: 43 133 101; --brand-600: 27 108 81; --brand-700: 21 90 68; --brand-800: 17 74 57; --brand-900: 14 61 47; --brand-950: 7 36 27;
+    --slate-50: 249 248 245; --slate-100: 242 240 235; --slate-200: 229 226 218; --slate-300: 211 207 197; --slate-400: 169 163 151; --slate-500: 115 109 97; --slate-600: 87 82 73; --slate-700: 67 63 56; --slate-800: 42 39 35; --slate-900: 27 26 23; --slate-950: 15 14 12;
+    --sun-50: 255 248 230; --sun-100: 254 237 191; --sun-200: 253 217 138; --sun-300: 251 194 90; --sun-400: 245 165 36; --sun-500: 224 139 11; --sun-600: 184 109 6; --sun-700: 143 83 9; --sun-800: 107 63 11; --sun-900: 79 47 10; --sun-950: 46 27 5;
+    --red-50: 254 242 242; --red-100: 254 226 226; --red-200: 254 202 202; --red-300: 252 165 165; --red-400: 248 113 113; --red-500: 239 68 68; --red-600: 220 38 38; --red-700: 185 28 28; --red-800: 153 27 27; --red-900: 127 29 29; --red-950: 69 10 10;
+    --amber-50: 255 251 235; --amber-100: 254 243 199; --amber-200: 253 230 138; --amber-300: 252 211 77; --amber-400: 251 191 36; --amber-500: 245 158 11; --amber-600: 217 119 6; --amber-700: 180 83 9; --amber-800: 146 64 14; --amber-900: 120 53 15; --amber-950: 69 26 3;
+    --sky-50: 240 249 255; --sky-100: 224 242 254; --sky-200: 186 230 253; --sky-300: 125 211 252; --sky-400: 56 189 248; --sky-500: 14 165 233; --sky-600: 2 132 199; --sky-700: 3 105 161; --sky-800: 7 89 133; --sky-900: 12 74 110; --sky-950: 8 47 73;
+    --violet-50: 245 243 255; --violet-100: 237 233 254; --violet-200: 221 214 254; --violet-300: 196 181 253; --violet-400: 167 139 250; --violet-500: 139 92 246; --violet-600: 124 58 237; --violet-700: 109 40 217; --violet-800: 91 33 182; --violet-900: 76 29 149; --violet-950: 46 16 101;
+  }
+  /* Screen only: printouts always use the light palette. */
+  @media screen {
+    .dark, .dark-scope {
+      --white: 30 29 26;
+      --paper: 21 20 18;
+      --ink: 242 239 233;
+      --slate-50: 38 36 32; --slate-100: 45 43 39; --slate-200: 58 55 50; --slate-300: 77 73 67; --slate-400: 113 107 97; --slate-500: 163 157 145; --slate-600: 189 183 171; --slate-700: 211 206 196; --slate-800: 229 225 217; --slate-900: 242 239 233; --slate-950: 250 249 246;
+      --brand-50: 21 32 26; --brand-100: 22 45 36; --brand-200: 22 58 46; --brand-300: 23 79 60; --brand-400: 27 108 81; --brand-500: 43 133 101; --brand-600: 79 162 130; --brand-700: 128 192 165; --brand-800: 178 219 200; --brand-900: 216 237 227; --brand-950: 239 247 243;
+      --sun-50: 36 28 18; --sun-100: 54 38 18; --sun-200: 80 51 16; --sun-300: 123 73 12; --sun-400: 245 165 36; --sun-500: 224 139 11; --sun-600: 245 165 36; --sun-700: 251 194 90; --sun-800: 253 217 138; --sun-900: 254 237 191; --sun-950: 255 248 230;
+      --red-50: 45 22 20; --red-100: 78 29 28; --red-200: 110 28 27; --red-300: 157 28 28; --red-400: 220 38 38; --red-500: 239 68 68; --red-600: 248 113 113; --red-700: 252 165 165; --red-800: 254 202 202; --red-900: 254 226 226; --red-950: 254 242 242;
+      --amber-50: 45 28 17; --amber-100: 75 41 20; --amber-200: 105 52 18; --amber-300: 153 73 12; --amber-400: 217 119 6; --amber-500: 245 158 11; --amber-600: 251 191 36; --amber-700: 252 211 77; --amber-800: 253 230 138; --amber-900: 254 243 199; --amber-950: 255 251 235;
+      --sky-50: 22 36 44; --sky-100: 21 52 68; --sky-200: 15 68 96; --sky-300: 8 91 137; --sky-400: 2 132 199; --sky-500: 14 165 233; --sky-600: 56 189 248; --sky-700: 125 211 252; --sky-800: 186 230 253; --sky-900: 224 242 254; --sky-950: 240 249 255;
+      --violet-50: 36 24 54; --violet-100: 53 29 88; --violet-200: 70 32 127; --violet-300: 95 38 183; --violet-400: 124 58 237; --violet-500: 139 92 246; --violet-600: 167 139 250; --violet-700: 196 181 253; --violet-800: 221 214 254; --violet-900: 237 233 254; --violet-950: 245 243 255;
+    }
+    .dark { color-scheme: dark; }
+  }
+  .light-scope { color-scheme: light; }
+
   html { -webkit-tap-highlight-color: transparent; scroll-padding-top: 5rem; }
   @media (prefers-reduced-motion: no-preference) { html { scroll-behavior: smooth; } }
   body { @apply bg-paper font-sans text-slate-900 antialiased; font-feature-settings: "ss01", "cv11"; text-rendering: optimizeLegibility; }
@@ -20,7 +65,7 @@
   /* Quiet textured surface used behind heroes and auth screens. */
   .bg-grain {
     background-image:
-      radial-gradient(circle at 1px 1px, rgba(27, 26, 23, 0.07) 1px, transparent 0);
+      radial-gradient(circle at 1px 1px, rgb(var(--ink) / 0.07) 1px, transparent 0);
     background-size: 22px 22px;
   }
   .skeleton {
@@ -66,7 +111,8 @@
   .md li > :is(ul, ol) { @apply mt-1; }
   .md blockquote { @apply rounded-r-lg border-l-[3px] border-sun-400 bg-sun-50/70 py-2 pl-3 pr-2 text-slate-700; }
   .md code { @apply rounded-md bg-slate-100 px-1.5 py-0.5 font-mono text-[0.85em] text-slate-900; }
-  .md pre { @apply overflow-x-auto rounded-xl bg-ink p-4 text-sm leading-normal text-slate-100; }
+  /* Code stays light-on-dark in both themes. */
+  .md pre { @apply overflow-x-auto rounded-xl bg-night p-4 text-sm leading-normal text-[#f2f0eb] dark:ring-1 dark:ring-slate-200; }
   .md pre code { @apply bg-transparent p-0 text-inherit; }
   .md hr { @apply border-slate-200; }
   .md img { @apply max-w-full rounded-lg; }

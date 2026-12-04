@@ -7,6 +7,7 @@ import {
   SparklesIcon, TargetIcon, UserIcon, UsersIcon, XIcon,
 } from "@/components/icons";
 import { LanguageToggle } from "@/components/language-toggle";
+import { ThemeToggle } from "@/components/theme-toggle";
 import { Reveal } from "@/components/reveal";
 import { VerifyForm } from "@/components/verify-form";
 import { Alert, Badge, ButtonLink } from "@/components/ui";
@@ -67,7 +68,7 @@ function SiteHeader() {
           ))}
         </nav>
         <div className="flex items-center gap-2">
-          <LanguageToggle />
+          <span className="flex items-center"><LanguageToggle /><ThemeToggle /></span>
           <Link href="/login" className="hidden rounded-lg px-3 py-2 text-sm font-semibold text-slate-700 transition-colors hover:bg-slate-900/5 hover:text-slate-900 sm:inline-flex">{t("login")}</Link>
           <ButtonLink href="/signup" size="sm" className="hidden sm:inline-flex">{t("getStarted")}</ButtonLink>
           <button type="button" onClick={() => setOpen((o) => !o)} aria-expanded={open} aria-controls="site-menu"
@@ -236,7 +237,7 @@ function TutorSpotlight() {
   const points = [t("tutorPoint1"), t("tutorPoint2"), t("tutorPoint3"), t("tutorPoint4")];
   return (
     <section id="tutor" aria-labelledby="tutor-title" className="bg-white px-3 pb-3 sm:px-4 sm:pb-4">
-      <div className="relative overflow-hidden rounded-[28px] bg-ink text-white">
+      <div className="light-scope relative overflow-hidden rounded-[28px] bg-ink text-white dark:ring-1 dark:ring-white/10">
         <div className="pointer-events-none absolute -right-24 -top-24 h-80 w-80 rounded-full bg-brand-600/30 blur-3xl" aria-hidden="true" />
         <div className="pointer-events-none absolute -bottom-32 left-1/3 h-72 w-72 rounded-full bg-sun-500/10 blur-3xl" aria-hidden="true" />
         <div className="relative mx-auto grid max-w-6xl items-center gap-12 px-5 py-20 sm:px-8 lg:grid-cols-2 lg:gap-16 lg:py-28">
@@ -349,7 +350,7 @@ function ClosingCta() {
   const { t } = useT();
   return (
     <section className="mx-auto grid max-w-6xl gap-4 px-4 py-20 sm:px-6 lg:grid-cols-[1.4fr_1fr] lg:py-24">
-      <Reveal className="relative overflow-hidden rounded-3xl bg-brand-700 p-8 text-white sm:p-12">
+      <Reveal className="light-scope relative overflow-hidden rounded-3xl bg-brand-700 p-8 text-white dark:ring-1 dark:ring-white/10 sm:p-12">
         <svg className="pointer-events-none absolute bottom-6 right-6 h-40 w-40 text-white/15 sm:h-48 sm:w-48" viewBox="0 0 32 32" aria-hidden="true">
           <path d="M3 28c4.5 0 5.8-6 10.3-6s5 3.6 8.6 3.6c3.4 0 3.6-9 6.1-16" fill="none" stroke="currentColor" strokeWidth="1.6" strokeLinecap="round" />
           <circle cx="28" cy="7" r="3" fill="#f5a524" opacity="0.8" />
@@ -381,7 +382,7 @@ function SiteFooter() {
         <div>
           <Logo />
           <p className="mt-4 max-w-xs text-sm leading-relaxed text-slate-600">{t("tagline")} {t("footerMade")}</p>
-          <LanguageToggle className="mt-5" />
+          <div className="mt-5 flex items-center"><LanguageToggle /><ThemeToggle /></div>
         </div>
         <nav aria-label={t("footerProduct")}>
           <h2 className="eyebrow mb-4">{t("footerProduct")}</h2>

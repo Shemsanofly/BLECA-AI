@@ -412,5 +412,11 @@ const sw: Dictionary = {
   errorTimeout: "Seva imechukua muda mrefu kujibu. Tafadhali jaribu tena.",
   errorUnavailable: "Huduma haipatikani kwa muda. Tafadhali jaribu tena baada ya dakika moja.",
   serverStarting: "Bado inapakia. Kama seva ilikuwa imelala, inaweza kuchukua hadi dakika moja kuanza.",
+  darkTheme: "Mandhari meusi",
+  appearance: "Mwonekano",
+  appearanceHint: "Imehifadhiwa kwenye kifaa hiki.",
+  themeSystem: "Fuata kifaa hiki",
+  themeLight: "Mwanga",
+  themeDark: "Giza",
 };
 export default sw;

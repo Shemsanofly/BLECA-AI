@@ -102,7 +102,7 @@ export default function CoursePreviewPage() {
   return (
     <div className="space-y-5">
       {/* What this page is, so nobody mistakes it for the live course. */}
-      <div className="flex flex-col gap-3 rounded-xl bg-ink p-4 text-white shadow-lift sm:flex-row sm:items-center sm:p-5">
+      <div className="light-scope flex flex-col gap-3 rounded-xl bg-ink p-4 text-white shadow-lift dark:ring-1 dark:ring-white/10 sm:flex-row sm:items-center sm:p-5">
         <span className="hidden h-10 w-10 shrink-0 items-center justify-center rounded-lg bg-white/10 text-sun-300 sm:flex" aria-hidden="true"><EyeIcon size={20} /></span>
         <div className="min-w-0 flex-1">
           <p className="flex flex-wrap items-center gap-2 text-sm font-semibold">{t("learnerPreview")}<Badge tone={statusTone(course.status)}>{t(course.status)}</Badge></p>
@@ -118,7 +118,7 @@ export default function CoursePreviewPage() {
 
       {allLessonsDone && (
         <Card className="flex animate-fade-in flex-col items-start gap-4 border-sun-200 bg-gradient-to-br from-sun-50 to-white sm:flex-row sm:items-center">
-          <span className="flex h-12 w-12 shrink-0 animate-pop items-center justify-center rounded-xl bg-sun-400 text-ink shadow-card"><TrophyIcon size={24} /></span>
+          <span className="flex h-12 w-12 shrink-0 animate-pop items-center justify-center rounded-xl bg-sun-400 text-night shadow-card"><TrophyIcon size={24} /></span>
           <div className="min-w-0 flex-1">
             <p className="font-display text-lg font-medium text-slate-900">{t("allLessonsDoneTitle")}</p>
             <p className="text-sm text-slate-600">{quiz ? t("allLessonsDoneQuiz") : t("allLessonsDoneWait")}</p>

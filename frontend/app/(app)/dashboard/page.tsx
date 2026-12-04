@@ -98,7 +98,7 @@ export default function Dashboard() {
           value={resume.completed_lessons} max={resume.lesson_count} ringLabel={t("progress")} />
       ) : (
         <div className="flex items-center gap-4 rounded-2xl border border-sun-200 bg-sun-50 p-5">
-          <span className="flex h-11 w-11 shrink-0 items-center justify-center rounded-xl bg-sun-400 text-ink"><TrophyIcon size={22} /></span>
+          <span className="flex h-11 w-11 shrink-0 items-center justify-center rounded-xl bg-sun-400 text-night"><TrophyIcon size={22} /></span>
           <p className="text-[15px] font-medium text-slate-800">{t("allSet")}</p>
         </div>
       )}
@@ -149,7 +149,7 @@ export default function Dashboard() {
                 <ul className="space-y-2">{certs.map((c) => (
                   <li key={c.code}>
                     <Link href={`/certificates/${encodeURIComponent(c.code)}`} className="group flex items-center gap-3 rounded-xl border border-sun-200 bg-gradient-to-br from-sun-50 to-white p-4 shadow-card transition duration-200 hover:-translate-y-0.5 hover:shadow-lift">
-                      <span className="flex h-10 w-10 shrink-0 items-center justify-center rounded-lg bg-sun-400 text-ink"><AwardIcon size={20} /></span>
+                      <span className="flex h-10 w-10 shrink-0 items-center justify-center rounded-lg bg-sun-400 text-night"><AwardIcon size={20} /></span>
                       <span className="min-w-0 flex-1">
                         <span className="block truncate font-semibold">{c.course_title}</span>
                         <span className="block text-xs text-slate-600">{t("issuedOn").replace("{date}", formatDate(c.issued_at, lang))}</span>
@@ -233,7 +233,7 @@ export default function Dashboard() {
 function FocusPanel({ label, title, detail, href, cta, value, max, ringLabel }:
   { label: string; title: string; detail: string; href: string; cta: string; value: number; max: number; ringLabel: string }) {
   return (
-    <div className="relative overflow-hidden rounded-2xl bg-ink p-6 text-white shadow-lift sm:p-7">
+    <div className="light-scope relative overflow-hidden rounded-2xl bg-ink p-6 text-white shadow-lift dark:ring-1 dark:ring-white/10 sm:p-7">
       <svg className="pointer-events-none absolute -right-10 bottom-0 h-40 w-[28rem] text-white/[0.07]" viewBox="0 0 400 140" aria-hidden="true">
         <path d="M0 130C80 130 90 70 170 70s90 40 150 40 60-80 80-110" fill="none" stroke="currentColor" strokeWidth="14" strokeLinecap="round" />
       </svg>

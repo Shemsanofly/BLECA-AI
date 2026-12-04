@@ -95,7 +95,7 @@ export function RoleManager({ onMessage }: { onMessage: (msg: string) => void })
                         {!locked && (
                           <button type="button" onClick={() => remove(u, role)} disabled={!!pending}
                             aria-label={t("removeRole").replace("{role}", t(ROLE_LABEL[role]))}
-                            className="ml-0.5 rounded-full px-1 leading-none hover:bg-black/10 disabled:opacity-50">
+                            className="ml-0.5 rounded-full px-1 leading-none hover:bg-ink/10 disabled:opacity-50">
                             {pending === `${u.id}:${role}` ? "…" : "×"}
                           </button>
                         )}
