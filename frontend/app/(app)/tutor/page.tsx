@@ -1,15 +1,20 @@
 "use client";
 import { Suspense, useCallback, useEffect, useRef, useState } from "react";
 import { usePathname, useRouter, useSearchParams } from "next/navigation";
-import { api, post, postStream, StreamUnavailableError } from "@/lib/api";
+import { api, put, postStream, StreamUnavailableError } from "@/lib/api";
 import { useT } from "@/lib/i18n";
-import type { Course, TutorConversationDetail, TutorConversationSummary, TutorReply, TutorSource } from "@/lib/types";
-import { BookIcon, ChatIcon, CheckIcon, ChevronDownIcon, ClipboardIcon, PlusIcon, SendIcon, SparklesIcon } from "@/components/icons";
+import type { Course, TutorConversationDetail, TutorConversationSummary, TutorFeedback, TutorReply, TutorSource } from "@/lib/types";
+import { ArrowRightIcon, BookIcon, ChatIcon, CheckIcon, ChevronDownIcon, ClipboardIcon, PlusIcon, SendIcon, SparklesIcon, StopIcon, ThumbDownIcon, ThumbUpIcon } from "@/components/icons";
 import { Markdown } from "@/components/markdown-lazy";
 import { Badge, Button, ErrorText, Select, Skeleton, Spinner, Textarea } from "@/components/ui";
 import { useConfirm } from "@/components/confirm";
 
-interface Msg { role: "user" | "assistant"; text: string; grounded?: boolean; exercise?: string | null; sources?: TutorSource[]; streaming?: boolean }
+interface Msg {
+  role: "user" | "assistant"; text: string; grounded?: boolean; exercise?: string | null; sources?: TutorSource[];
+  /** The saved answer's id; answers without one (e.g. stopped) can't be rated. */
+  id?: string | null; followUps?: string[]; helpful?: boolean | null; comment?: string | null;
+  streaming?: boolean; stopped?: boolean;
+}
 
 const isStreaming = (m?: Msg) => m?.role === "assistant" && !!m.streaming;
 
@@ -34,6 +39,71 @@ function CopyAnswer({ text }: { text: string }) {
       {copied ? <CheckIcon size={14} className="animate-pop" /> : <ClipboardIcon size={14} />}
       <span aria-live="polite">{copied ? t("answerCopied") : t("copyAnswer")}</span>
     </button>
+  );
+}
+
+/**
+ * The row under a finished answer: where it came from, helpful / not helpful buttons (saved answers
+ * only) and copy. "Not helpful" opens an optional note on what was wrong, below the row.
+ */
+function AnswerFooter({ badge, text, id, helpful, comment, onChange }: {
+  badge: React.ReactNode; text: string; id?: string | null; helpful: boolean | null; comment: string | null; onChange: (f: TutorFeedback) => void;
+}) {
+  const { t } = useT();
+  const [asking, setAsking] = useState(false);
+  const [note, setNote] = useState(comment || "");
+  const [status, setStatus] = useState<"" | "thanks" | "failed">("");
+
+  async function rate(value: boolean | null, why: string | null = null) {
+    if (!id) return;
+    const before = { helpful, comment };
+    onChange({ helpful: value, comment: why }); // show the choice straight away
+    setStatus("");
+    try {
+      onChange(await put<TutorFeedback>(`/tutor/messages/${encodeURIComponent(id)}/feedback`, { helpful: value, comment: why }));
+      // "Not helpful" thanks the learner once they send or skip the note.
+      if (value === true || (value === false && why !== null)) setStatus("thanks");
+    } catch {
+      onChange(before);
+      setStatus("failed");
+    }
+  }
+  const btn = (active: boolean) => `inline-flex h-8 w-8 items-center justify-center rounded-lg transition active:scale-95 ${active ? "bg-brand-50 text-brand-700 ring-1 ring-inset ring-brand-200" : "text-slate-500 hover:bg-slate-100 hover:text-slate-800"}`;
+  return (
+    <div className="space-y-2">
+      <div className="flex flex-wrap items-center justify-between gap-x-2 gap-y-1">
+        {badge}
+        <div className="flex items-center gap-1">
+          {id && (
+            <div className="flex items-center" role="group" aria-label={t("rateAnswer")}>
+              <button type="button" className={btn(helpful === true)} aria-pressed={helpful === true} aria-label={t("ratedHelpful")} title={t("ratedHelpful")}
+                onClick={() => { setAsking(false); rate(helpful === true ? null : true); }}>
+                <ThumbUpIcon size={15} />
+              </button>
+              <button type="button" className={btn(helpful === false)} aria-pressed={helpful === false} aria-label={t("ratedNotHelpful")} title={t("ratedNotHelpful")}
+                onClick={() => { const undo = helpful === false; setAsking(!undo); rate(undo ? null : false); }}>
+                <ThumbDownIcon size={15} />
+              </button>
+            </div>
+          )}
+          <CopyAnswer text={text} />
+        </div>
+      </div>
+      {asking && id && (
+        <form className="animate-fade-in space-y-2 rounded-xl border border-slate-200 bg-slate-50 p-2.5"
+          onSubmit={(e) => { e.preventDefault(); setAsking(false); rate(false, note.trim() || null); }}>
+          <label className="block text-xs font-medium text-slate-700" htmlFor={`feedback-${id}`}>{t("feedbackWhatWrong")}</label>
+          <Textarea id={`feedback-${id}`} rows={2} maxLength={1000} value={note} onChange={(e) => setNote(e.target.value)} className="text-sm" autoFocus />
+          <div className="flex justify-end gap-2">
+            <Button type="button" variant="ghost" size="sm" onClick={() => { setAsking(false); setStatus("thanks"); }}>{t("feedbackSkip")}</Button>
+            <Button size="sm" disabled={!note.trim()}>{t("feedbackSend")}</Button>
+          </div>
+        </form>
+      )}
+      <p aria-live="polite" className={`text-right text-xs empty:hidden ${status === "failed" ? "text-red-700" : "text-slate-500"}`}>
+        {status === "thanks" ? t("feedbackThanks") : status === "failed" ? t("feedbackFailed") : ""}
+      </p>
+    </div>
   );
 }
 
@@ -87,6 +157,9 @@ function Tutor() {
   const bottom = useRef<HTMLDivElement>(null);
   const box = useRef<HTMLTextAreaElement>(null);
   const drawer = useRef<HTMLDivElement>(null);
+  const stopper = useRef<AbortController | null>(null);
+  /** Bumped when the learner switches conversation, so a reply still arriving for the old one is ignored. */
+  const chatGen = useRef(0);
 
   const loadHistory = useCallback(() =>
     api<TutorConversationSummary[]>("/tutor/conversations").then(setHistory).catch(() => setHistory([])), []);
@@ -107,7 +180,8 @@ function Tutor() {
         setConvId(d.id);
         setCourseId(d.course_id || "");
         setConvCourse(d.course_id ? { id: d.course_id, title: d.course_title || "" } : null);
-        setMsgs(d.messages.map((m) => ({ role: m.role, text: m.content, grounded: m.grounded, exercise: m.practice_exercise, sources: m.sources })));
+        setMsgs(d.messages.map((m) => ({ role: m.role, text: m.content, grounded: m.grounded, exercise: m.practice_exercise, sources: m.sources,
+          id: m.role === "assistant" ? m.id : null, followUps: m.follow_ups || [], helpful: m.helpful ?? null, comment: m.feedback_comment ?? null })));
       })
       .catch(() => { if (!cancelled) { setErr(t("chatNotFound")); router.replace(pathname, { scroll: false }); } })
       .finally(() => { if (!cancelled) setLoadingConv(false); });
@@ -150,11 +224,18 @@ function Tutor() {
     setMsgs((m) => [...m, { role: "user", text: question }]);
     const body = { question, course_id: courseId || null, conversation_id: convId };
     const result: { reply?: TutorReply } = {};
+    const controller = new AbortController();
+    stopper.current = controller;
+    const gen = chatGen.current;
+    const current = () => gen === chatGen.current;
+    let written = "";
     try {
       try {
         // Show the answer as it is written; the final event carries the saved reply.
         await postStream("/ai/tutor/stream", body, (event, data) => {
           if (event === "delta") {
+            written += data.text;
+            if (!current()) return;
             setMsgs((m) => isStreaming(m[m.length - 1])
               ? [...m.slice(0, -1), { ...m[m.length - 1], text: m[m.length - 1].text + data.text }]
               : [...m, { role: "assistant", text: data.text, streaming: true }]);
@@ -163,14 +244,17 @@ function Tutor() {
           } else if (event === "error") {
             throw new Error(data?.detail || t("tutorStreamIncomplete"));
           }
-        });
+        }, controller.signal);
       } catch (e) {
-        if (!(e instanceof StreamUnavailableError)) throw e;
-        result.reply = await post<TutorReply>("/ai/tutor", body); // server without streaming
+        if (result.reply) { /* stopped just after the answer was saved: keep it */ }
+        else if (!(e instanceof StreamUnavailableError)) throw e;
+        else result.reply = await api<TutorReply>("/ai/tutor", { method: "POST", body: JSON.stringify(body), signal: controller.signal }); // server without streaming
       }
       const r = result.reply;
       if (!r) throw new Error(t("tutorStreamIncomplete"));
-      const reply: Msg = { role: "assistant", text: r.answer, grounded: r.grounded, exercise: r.practice_exercise, sources: r.sources };
+      if (!current()) { loadHistory(); return; } // saved, but the learner has moved on
+      const reply: Msg = { role: "assistant", text: r.answer, grounded: r.grounded, exercise: r.practice_exercise, sources: r.sources,
+        id: r.message_id, followUps: r.follow_ups || [], helpful: null, comment: null };
       setMsgs((m) => isStreaming(m[m.length - 1]) ? [...m.slice(0, -1), reply] : [...m, reply]);
       if (r.conversation_id && r.conversation_id !== convId) {
         setConvId(r.conversation_id);
@@ -178,21 +262,44 @@ function Tutor() {
       }
       loadHistory();
     } catch (e: any) {
-      setErr(e.message);
-      // Drop the unfinished answer and give the question back so the learner doesn't have to retype it.
-      setMsgs((m) => (isStreaming(m[m.length - 1]) ? m.slice(0, -2) : m.slice(0, -1))); setQ(question);
+      if (!current()) { /* the learner moved on: nothing to undo here */ }
+      else if (controller.signal.aborted && written.trim()) {
+        // Stopped part-way: keep what was written so far, marked as not saved.
+        setMsgs((m) => isStreaming(m[m.length - 1]) ? [...m.slice(0, -1), { ...m[m.length - 1], streaming: false, stopped: true }] : m);
+      } else {
+        if (!controller.signal.aborted) setErr(e.message);
+        // Drop the unfinished answer and give the question back so the learner doesn't have to retype it.
+        setMsgs((m) => (isStreaming(m[m.length - 1]) ? m.slice(0, -2) : m.slice(0, -1))); setQ(question);
+      }
     }
-    setBusy(false);
+    finally {
+      if (stopper.current === controller) stopper.current = null;
+      setBusy(false);
+    }
     box.current?.focus();
   }
+  const stop = () => stopper.current?.abort();
+  const updateMsg = (index: number, changes: Partial<Msg>) => setMsgs((m) => m.map((x, i) => (i === index ? { ...x, ...changes } : x)));
 
+  // Escape stops an answer that is being written.
+  useEffect(() => {
+    if (!busy) return;
+    const onKey = (e: KeyboardEvent) => { if (e.key === "Escape" && !historyOpen) stopper.current?.abort(); };
+    window.addEventListener("keydown", onKey);
+    return () => window.removeEventListener("keydown", onKey);
+  }, [busy, historyOpen]);
+
+  /** Leave the current conversation: stop any answer being written for it. */
+  function leaveChat() { chatGen.current++; stopper.current?.abort(); }
   function reset() {
+    leaveChat();
     setConvId(null); setConvCourse(null); setMsgs([]); setErr("");
     if (urlConv) router.replace(pathname, { scroll: false });
   }
   function newChat() { reset(); setHistoryOpen(false); box.current?.focus(); }
   function openConversation(id: string) {
     setHistoryOpen(false);
+    if (id !== convId) leaveChat();
     if (id !== convId) router.replace(`${pathname}?c=${encodeURIComponent(id)}`, { scroll: false });
   }
   async function deleteConversation(id: string) {
@@ -308,11 +415,15 @@ function Tutor() {
                   <p className="flex items-center gap-1.5 text-xs text-slate-500" data-testid="tutor-writing">
                     <span className="h-3.5 w-1.5 animate-pulse rounded-sm bg-brand-500" aria-hidden="true" />{t("tutorWriting")}
                   </p>
-                ) : (<>
+                ) : m.stopped ? (
                   <div className="flex flex-wrap items-center justify-between gap-2">
-                    <Badge tone={m.grounded ? "green" : "amber"}>{m.grounded ? t("fromMaterials") : t("generalGuidance")}</Badge>
+                    <p className="flex items-center gap-1.5 text-xs text-slate-500"><StopIcon size={13} />{t("answerStopped")}</p>
                     <CopyAnswer text={m.text} />
                   </div>
+                ) : (<>
+                  <AnswerFooter badge={<Badge tone={m.grounded ? "green" : "amber"}>{m.grounded ? t("fromMaterials") : t("generalGuidance")}</Badge>}
+                    text={m.text} id={m.id} helpful={m.helpful ?? null} comment={m.comment ?? null}
+                    onChange={(f) => updateMsg(i, { helpful: f.helpful, comment: f.comment })} />
                   {m.exercise && (
                     <div className="rounded-xl border border-sky-100 bg-sky-50 p-3 text-sky-900">
                       <p className="mb-1 text-xs font-semibold uppercase tracking-wide">{t("practice")}</p>
@@ -321,6 +432,22 @@ function Tutor() {
                   )}
                   <Sources sources={m.sources || []} />
                 </>)}
+                {/* Suggested next questions, under the latest answer only. */}
+                {i === msgs.length - 1 && !busy && !m.streaming && !m.stopped && !!m.followUps?.length && (
+                  <div className="border-t border-slate-100 pt-3">
+                    <p id={`next-${i}`} className="mb-1.5 text-xs font-semibold uppercase tracking-wide text-slate-500">{t("suggestedQuestions")}</p>
+                    <ul aria-labelledby={`next-${i}`} className="flex flex-col items-start gap-1.5">
+                      {m.followUps.map((f) => (
+                        <li key={f}>
+                          <button type="button" onClick={() => ask(f)}
+                            className="group inline-flex min-h-[36px] items-center gap-2 rounded-xl border border-slate-200 bg-white px-3 py-1.5 text-left text-sm text-slate-700 transition hover:border-brand-300 hover:bg-brand-50 active:scale-[0.98]">
+                            <span>{f}</span><ArrowRightIcon size={14} className="shrink-0 text-slate-400 transition-transform group-hover:translate-x-0.5 group-hover:text-brand-700" />
+                          </button>
+                        </li>
+                      ))}
+                    </ul>
+                  </div>
+                )}
               </div>
             </div>
           ))}
@@ -344,9 +471,11 @@ function Tutor() {
               className="max-h-40 resize-none !border-0 px-2 py-2 focus:!ring-0"
               onChange={(e) => setQ(e.target.value)}
               onKeyDown={(e) => { if (e.key === "Enter" && !e.shiftKey && !e.nativeEvent.isComposing) { e.preventDefault(); ask(q); } }} />
-            <Button className="shrink-0 !px-3" disabled={!q.trim() || loadingConv} loading={busy} aria-label={t("ask")}><SendIcon size={18} /></Button>
+            {busy
+              ? <Button type="button" variant="outline" className="shrink-0 !px-3" onClick={stop} aria-label={t("stopAnswer")} title={t("stopAnswer")}><StopIcon size={18} /></Button>
+              : <Button className="shrink-0 !px-3" disabled={!q.trim() || loadingConv} aria-label={t("ask")}><SendIcon size={18} /></Button>}
           </div>
-          <p className="mt-1 hidden text-center text-[11px] text-slate-500 sm:block">{t("sendHint")}</p>
+          <p className="mt-1 hidden text-center text-[11px] text-slate-500 sm:block">{busy ? t("stopHint") : t("sendHint")}</p>
         </form>
       </div>
     </div>

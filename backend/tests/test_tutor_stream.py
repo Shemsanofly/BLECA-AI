@@ -12,9 +12,11 @@ from app.agents.tutor_stream import META_MARKER, AnswerSplitter, parse_meta
 from app.core.security import CurrentUser, get_current_user
 from app.main import app
 from app.services import tutor_service
+from app.services.pure import clean_follow_ups
 
 ANSWER = "A **variable** names a value.\n\n```python\nage = 21\n```"
-META = {"grounded": True, "cited_numbers": [2, 1, 2], "practice_exercise": "Make a variable `city`."}
+META = {"grounded": True, "cited_numbers": [2, 1, 2], "practice_exercise": "Make a variable `city`.",
+        "follow_ups": ["How do I change a variable?", "  what is a VARIABLE? ", "", 7, "What is a constant?", "What is a type?"]}
 FULL = f"{ANSWER}\n{META_MARKER}\n{json.dumps(META)}"
 
 
@@ -47,7 +49,21 @@ def test_text_resembling_the_marker_is_released_at_the_end():
 def test_parse_meta_tolerates_fences_and_falls_back_safely():
     assert parse_meta('```json\n{"grounded": true, "cited_numbers": [1]}\n```').grounded is True
     for bad in ["", "not json", '{"grounded": "maybe"', '{"cited_numbers": "one"}']:
-        assert parse_meta(bad).model_dump() == {"grounded": False, "cited_numbers": [], "practice_exercise": ""}
+        assert parse_meta(bad).model_dump() == {"grounded": False, "cited_numbers": [], "practice_exercise": "",
+                                                "follow_ups": []}
+
+
+def test_malformed_follow_ups_do_not_cost_the_citations():
+    meta = parse_meta('{"grounded": true, "cited_numbers": [1], "follow_ups": "Ask me more"}')
+    assert meta.grounded is True and meta.cited_numbers == [1] and meta.follow_ups == []
+
+
+def test_clean_follow_ups_keeps_three_distinct_short_questions():
+    long = "Why " * 50
+    assert clean_follow_ups(["  How do  loops work? ", "- How do loops work?", long, None, "What is a list?",
+                             "What is a loop?", "What is a dict?", "What is a set?"], question="What is a loop?") == [
+        "How do loops work?", "What is a list?", "What is a dict?"]
+    assert clean_follow_ups("not a list") == []
 
 
 # ---- endpoint ------------------------------------------------------------------
@@ -64,7 +80,7 @@ def harness(monkeypatch):
                         lambda self, run_id, out, status, error, usage, t0: runs["finished"].append((status, error)))
 
     async def context(user, inp):
-        return TutorContext(CHUNKS, "prompt")
+        return TutorContext(CHUNKS, "prompt", inp.question)
     monkeypatch.setattr(tutor, "_context", context)
     monkeypatch.setattr(tutor, "resolve_sources", lambda ids: [
         {"chunk_id": i, "material_id": "m", "material_title": "Handbook", "excerpt": "..."} for i in ids])
@@ -101,6 +117,8 @@ def test_stream_sends_text_then_the_saved_reply(harness):
     assert name == "done" and done["answer"] == ANSWER and done["conversation_id"] == "conv-1"
     assert done["grounded"] is True and done["source_chunk_ids"] == ["chunk-b", "chunk-a"]
     assert done["practice_exercise"] == "Make a variable `city`."
+    # Suggestions are tidied: no blanks, non-text or repeats of the question, at most three.
+    assert done["follow_ups"] == ["How do I change a variable?", "What is a constant?", "What is a type?"]
     assert harness["finished"] == [("success", None)]
 
 

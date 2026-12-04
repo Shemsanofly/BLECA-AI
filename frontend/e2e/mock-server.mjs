@@ -192,9 +192,10 @@ const server = http.createServer(async (req, res) => {
   const tutorReply = () => {
     let conv = db.conversations.find((c) => c.id === body.conversation_id);
     if (!conv) { conv = { id: `cv${db.conversations.length + 1}`, course_id: body.course_id, created_at: new Date().toISOString(), messages: [] }; db.conversations.unshift(conv); }
-    const reply = { answer: "A **variable** names a value, like `age = 21`.", grounded: true, source_chunk_ids: ["k1"], sources, practice_exercise: "Create a variable called `city`.", conversation_id: conv.id };
-    conv.messages.push({ id: `${conv.id}-${conv.messages.length}`, role: "user", content: body.question, grounded: false, sources: [], practice_exercise: null, created_at: new Date().toISOString() },
-      { id: `${conv.id}-${conv.messages.length + 1}`, role: "assistant", content: reply.answer, grounded: true, sources, practice_exercise: reply.practice_exercise, created_at: new Date().toISOString() });
+    const follow_ups = ["How do I change a variable?", "What is a constant?"];
+    const reply = { answer: "A **variable** names a value, like `age = 21`.", grounded: true, source_chunk_ids: ["k1"], sources, practice_exercise: "Create a variable called `city`.", follow_ups, conversation_id: conv.id, message_id: `${conv.id}-${conv.messages.length + 1}` };
+    conv.messages.push({ id: `${conv.id}-${conv.messages.length}`, role: "user", content: body.question, grounded: false, sources: [], practice_exercise: null, follow_ups: [], helpful: null, feedback_comment: null, created_at: new Date().toISOString() },
+      { id: reply.message_id, role: "assistant", content: reply.answer, grounded: true, sources, practice_exercise: reply.practice_exercise, follow_ups, helpful: null, feedback_comment: null, created_at: new Date().toISOString() });
     return reply;
   };
   if (p === "/ai/tutor") return send(200, tutorReply());
@@ -202,13 +203,36 @@ const server = http.createServer(async (req, res) => {
     // Write the answer in pieces, like the real server. A question mentioning "outage" fails part-way.
     res.writeHead(200, { "Content-Type": "text/event-stream", "Cache-Control": "no-cache" });
     const event = (name, data) => res.write(`event: ${name}\ndata: ${JSON.stringify(data)}\n\n`);
-    const pieces = ["A **variable** ", "names a value, ", "like `age = 21`."];
-    for (const text of pieces) { event("delta", { text }); await new Promise((r) => setTimeout(r, 250)); }
+    // A question mentioning "slowly" keeps writing for a while, so it can be stopped.
+    const pieces = ["A **variable** ", "names a value, ", "like `age = 21`.", ...(/slowly/i.test(body.question || "") ? Array(40).fill(" More detail.") : [])];
+    let closed = false;
+    res.on("close", () => { closed = true; }); // the learner pressed Stop
+    for (const text of pieces) {
+      if (closed) return;
+      event("delta", { text }); await new Promise((r) => setTimeout(r, 250));
+    }
+    if (closed) return;
     if (/outage/i.test(body.question || "")) event("error", { detail: "The AI service had a problem. Please try again." });
     else event("done", tutorReply());
     return res.end();
   }
   if (p === "/tutor/conversations") return send(200, db.conversations.map((c) => ({ id: c.id, course_id: c.course_id, course_title: null, title: c.messages[0]?.content || "", created_at: c.created_at, last_message_at: c.created_at })));
+  if ((m = p.match(/^\/tutor\/messages\/([\w-]+)\/feedback$/))) {
+    const msg = db.conversations.flatMap((c) => c.messages).find((x) => x.id === m[1] && x.role === "assistant");
+    if (!msg) return send(404, { detail: "Answer not found." });
+    msg.helpful = body.helpful;
+    msg.feedback_comment = body.helpful === null ? null : (body.comment || "").trim() || null;
+    return send(200, { helpful: msg.helpful, comment: msg.feedback_comment });
+  }
+  if (p === "/tutor/review") {
+    const which = url.searchParams.get("filter") || "unhelpful";
+    const items = [
+      { id: "ta1", question: "What does a cell hold?", answer: "A cell holds a **value** or a formula.", grounded: true, helpful: false, comment: "Didn't explain formulas", course_id: "ac1", course_title: "Data Basics", created_at: "2026-12-02T10:00:00Z" },
+      { id: "ta2", question: "How do pivot tables work?", answer: "The course materials don't cover pivot tables. In general, a pivot table summarises rows.", grounded: false, helpful: false, comment: null, course_id: "ac1", course_title: "Data Basics", created_at: "2026-12-01T09:00:00Z" },
+      { id: "ta3", question: "What is a chart?", answer: "A chart shows data as a picture.", grounded: true, helpful: true, comment: null, course_id: null, course_title: null, created_at: "2026-11-30T08:00:00Z" },
+    ].filter((i) => (which === "unhelpful" ? i.helpful === false : which === "helpful" ? i.helpful === true : !i.grounded));
+    return send(200, { summary: { days: 30, answers: 42, ungrounded: 6, rated: 12, helpful: 9, unhelpful: 3 }, items });
+  }
   if ((m = p.match(/^\/tutor\/conversations\/(\w+)$/))) {
     const conv = db.conversations.find((c) => c.id === m[1]);
     if (!conv) return send(404, { detail: "Conversation not found." });

@@ -83,6 +83,29 @@ def order_with_prerequisites(
     return ordered
 
 
+MAX_FOLLOW_UPS = 3
+FOLLOW_UP_LIMIT = 150
+
+
+def clean_follow_ups(items, question: str = "") -> list[str]:
+    """Tidy the model's suggested follow-up questions: text only, whitespace collapsed,
+    no blanks, overlong items or repeats (including the question just asked), at most three."""
+    seen = {" ".join(question.split()).casefold()} if question else set()
+    out: list[str] = []
+    for item in items if isinstance(items, list) else []:
+        if not isinstance(item, str):
+            continue
+        text = " ".join(item.split()).strip("-•* ")
+        key = text.casefold()
+        if not text or len(text) > FOLLOW_UP_LIMIT or key in seen:
+            continue
+        seen.add(key)
+        out.append(text)
+        if len(out) == MAX_FOLLOW_UPS:
+            break
+    return out
+
+
 def tutor_course_scope(requested_course_id: str | None, enrolled_course_ids: list[str]) -> list[str]:
     """Limit tutor retrieval to courses the learner is enrolled in."""
     enrolled = set(enrolled_course_ids)

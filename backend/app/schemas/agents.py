@@ -48,6 +48,7 @@ class TutorLLMOut(BaseModel):
     grounded: bool                # True only if answer is supported by materials
     cited_numbers: list[int]      # which numbered excerpts were used
     practice_exercise: str        # empty string if none
+    follow_ups: list[str] = []    # up to three short questions the learner might ask next
 
 
 class TutorSource(BaseModel):
@@ -67,7 +68,9 @@ class TutorOutput(BaseModel):
     source_chunk_ids: list[str]
     sources: list[TutorSource] = []
     practice_exercise: str | None = None
+    follow_ups: list[str] = []
     conversation_id: str | None = None
+    message_id: str | None = None      # the saved answer, so the learner can rate it
 
 
 class TutorConversationSummary(BaseModel):
@@ -86,6 +89,9 @@ class TutorMessageOut(BaseModel):
     grounded: bool = False
     sources: list[TutorSource] = []
     practice_exercise: str | None = None
+    follow_ups: list[str] = []
+    helpful: bool | None = None
+    feedback_comment: str | None = None
     created_at: datetime
 
 
@@ -94,6 +100,43 @@ class TutorConversationDetail(BaseModel):
     course_id: str | None = None
     course_title: str | None = None
     messages: list[TutorMessageOut]
+
+
+class TutorFeedbackIn(BaseModel):
+    """`helpful` null clears the rating."""
+    helpful: bool | None
+    comment: str | None = Field(default=None, max_length=1000)
+
+
+class TutorFeedbackOut(BaseModel):
+    helpful: bool | None
+    comment: str | None = None
+
+
+class TutorReviewItem(BaseModel):
+    id: str
+    question: str | None = None
+    answer: str
+    grounded: bool
+    helpful: bool | None = None
+    comment: str | None = None
+    course_id: str | None = None
+    course_title: str | None = None
+    created_at: datetime
+
+
+class TutorReviewSummary(BaseModel):
+    days: int
+    answers: int
+    ungrounded: int
+    rated: int
+    helpful: int
+    unhelpful: int
+
+
+class TutorReview(BaseModel):
+    summary: TutorReviewSummary
+    items: list[TutorReviewItem]
 
 
 # ---- Assessment ----

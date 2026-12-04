@@ -40,12 +40,15 @@ test("learner pages", async ({ page }) => {
   await page.getByLabel("Ask a question…").press("Enter");
   await expect(page.getByText("Python handbook")).toBeVisible();
   await audit(page, "tutor with an answer");
+  await page.getByRole("button", { name: "Not helpful" }).click();
+  await expect(page.getByLabel("What was wrong with this answer? (optional)")).toBeVisible();
+  await audit(page, "tutor feedback form");
 });
 
 test("staff and mentor pages", async ({ page, context }) => {
   await logIn(page, "admin");
   await expect(page).toHaveURL(/\/dashboard$/);
-  for (const path of ["/admin", "/admin/reviews", "/admin/reviews/55555555-5555-4555-8555-555555555555", "/admin/mentoring", "/admin/certificates"]) {
+  for (const path of ["/admin", "/admin/reviews", "/admin/reviews/55555555-5555-4555-8555-555555555555", "/admin/mentoring", "/admin/certificates", "/admin/tutor-answers"]) {
     await page.goto(path);
     await audit(page, path);
   }

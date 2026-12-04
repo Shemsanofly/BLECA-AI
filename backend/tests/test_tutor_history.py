@@ -27,7 +27,8 @@ def database(monkeypatch):
                           "course_id text, created_at text default '2026-12-01T10:00:00')")
         c.exec_driver_sql(f"create table tutor_messages (id text primary key default {uid}, conversation_id text, "
                           "role text, content text, source_chunk_ids JSON default '[]', practice_exercise text, "
-                          "created_at text default '2026-12-01T10:00:00')")
+                          "follow_ups JSON default '[]', feedback_helpful boolean, feedback_comment text, "
+                          "feedback_at text, created_at text default '2026-12-01T10:00:00')")
     database = db_module.Database(engine)
     monkeypatch.setattr(tutor_service, "get_db", lambda: database)
     return database
@@ -109,3 +110,26 @@ def test_long_titles_are_shortened(database):
     tutor_service.save_turn(learner, None, None, "why " * 60, out)
     [conv] = tutor_service.list_conversations(learner)
     assert len(conv["title"]) <= 80 and conv["title"].endswith("…")
+
+
+def test_follow_ups_are_saved_and_answers_can_be_rated_only_by_their_learner(database):
+    learner, other = _id(), _id()
+    out = TutorOutput(answer="It names a value.", grounded=False, source_chunk_ids=[],
+                      follow_ups=["How do I name a variable?", "What is a constant?"])
+    conv = tutor_service.save_turn(learner, None, None, "What is a variable?", out)
+    assert out.message_id
+    question, answer = tutor_service.get_conversation(learner, conv)["messages"]
+    assert question["follow_ups"] == [] and answer["follow_ups"] == ["How do I name a variable?", "What is a constant?"]
+    assert answer["id"] == out.message_id and answer["helpful"] is None
+
+    assert tutor_service.set_feedback(learner, out.message_id, False, "  Too   vague ") == {"helpful": False, "comment": "Too vague"}
+    answer = tutor_service.get_conversation(learner, conv)["messages"][1]
+    assert answer["helpful"] is False and answer["feedback_comment"] == "Too vague"
+    assert tutor_service.set_feedback(learner, out.message_id, None, "ignored") == {"helpful": None, "comment": None}
+    assert tutor_service.get_conversation(learner, conv)["messages"][1]["helpful"] is None
+
+    # Someone else's answer, the learner's own question, and nonsense ids all look missing.
+    for who, message_id in [(other, out.message_id), (learner, question["id"]), (learner, "not-a-uuid"), (learner, _id())]:
+        with pytest.raises(HTTPException) as e:
+            tutor_service.set_feedback(who, message_id, True, None)
+        assert e.value.status_code == 404

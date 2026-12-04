@@ -13,7 +13,8 @@ an AI tutor. See [DEPLOY.md](DEPLOY.md) to get running and
   all lessons are complete and the learner meets the quiz pass mark.
 - Ask the AI tutor questions grounded in approved course materials. Answers list
   the cited material, page and excerpt, and past conversations can be reopened
-  or deleted.
+  or deleted. Answers can be stopped part-way, suggest follow-up questions, and
+  can be rated helpful or not, with an optional note on what was wrong.
 - Lessons and tutor replies support Markdown formatting.
 - Reset a forgotten password by email.
 - See their mentor and upcoming mentoring sessions.
@@ -34,6 +35,9 @@ an AI tutor. See [DEPLOY.md](DEPLOY.md) to get running and
   unfinished quiz question, is flagged with the reason, and a failed save can be
   retried. "Preview as learner" opens the saved course in the learner layout, with
   the quiz marked on the spot, without recording progress.
+- Course staff can review tutor answers learners rated unhelpful, and answers the
+  course materials didn't support, to see where materials need work. Learners
+  aren't named; instructors see their own courses' answers.
 - Course staff can open a course's analytics. They show enrolments and completions
   for each of the last eight weeks, the share of learners who finish each lesson
   (with the biggest drop highlighted), the quiz pass rate based on each learner's

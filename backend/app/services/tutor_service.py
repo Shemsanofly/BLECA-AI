@@ -1,3 +1,4 @@
+from datetime import datetime, timezone
 from uuid import UUID
 
 from fastapi import HTTPException
@@ -19,18 +20,21 @@ def valid_uuid(value: str) -> bool:
 
 def save_turn(learner_id: str, conversation_id: str | None, course_id: str | None,
               question: str, out: TutorOutput) -> str:
+    """Save the question and answer; returns the conversation id and sets out.message_id."""
     db = get_db()
     if not conversation_id:
         conversation_id = db.table("tutor_conversations").insert(
             {"learner_id": learner_id, "course_id": course_id}).execute().data[0]["id"]
     # A multi-row insert takes its columns from the first row, so both rows must
     # carry the same keys or the assistant's citations are silently dropped.
-    db.table("tutor_messages").insert([
+    rows = db.table("tutor_messages").insert([
         {"conversation_id": conversation_id, "role": "user", "content": question,
-         "source_chunk_ids": [], "practice_exercise": None},
+         "source_chunk_ids": [], "practice_exercise": None, "follow_ups": []},
         {"conversation_id": conversation_id, "role": "assistant", "content": out.answer,
-         "source_chunk_ids": out.source_chunk_ids, "practice_exercise": out.practice_exercise},
-    ]).execute()
+         "source_chunk_ids": out.source_chunk_ids, "practice_exercise": out.practice_exercise,
+         "follow_ups": out.follow_ups},
+    ]).execute().data
+    out.message_id = next((str(r["id"]) for r in rows if r["role"] == "assistant"), None)
     return conversation_id
 
 
@@ -98,7 +102,8 @@ def get_conversation(learner_id: str, conversation_id: str) -> dict:
     db = get_db()
     conv = _owned_conversation(learner_id, conversation_id)
     messages = (db.table("tutor_messages")
-                .select("id,role,content,source_chunk_ids,practice_exercise,created_at")
+                .select("id,role,content,source_chunk_ids,practice_exercise,follow_ups,"
+                        "feedback_helpful,feedback_comment,created_at")
                 .eq("conversation_id", conversation_id).order("created_at").execute().data)
     # Resolve every citation in one batch rather than per message.
     by_id = {s["chunk_id"]: s for s in resolve_sources(
@@ -110,6 +115,8 @@ def get_conversation(learner_id: str, conversation_id: str) -> dict:
             "id": m["id"], "role": m["role"], "content": m["content"], "created_at": m["created_at"],
             "grounded": m["role"] == "assistant" and bool(m.get("source_chunk_ids")),
             "sources": sources, "practice_exercise": m.get("practice_exercise"),
+            "follow_ups": list(m.get("follow_ups") or []),
+            "helpful": m.get("feedback_helpful"), "feedback_comment": m.get("feedback_comment"),
         })
     course_title = None
     if conv.get("course_id"):
@@ -123,3 +130,21 @@ def delete_conversation(learner_id: str, conversation_id: str) -> None:
     _owned_conversation(learner_id, conversation_id)
     get_db().table("tutor_conversations").delete().eq("id", conversation_id) \
         .eq("learner_id", learner_id).execute()
+
+
+def set_feedback(learner_id: str, message_id: str, helpful: bool | None, comment: str | None) -> dict:
+    """Rate one of the learner's own tutor answers. `helpful` None clears the rating."""
+    if not valid_uuid(message_id):
+        raise HTTPException(404, "Answer not found.")
+    db = get_db()
+    rows = (db.table("tutor_messages").select("id,conversation_id,role")
+            .eq("id", message_id).eq("role", "assistant").limit(1).execute().data)
+    owned = rows and (db.table("tutor_conversations").select("id").eq("id", str(rows[0]["conversation_id"]))
+                      .eq("learner_id", learner_id).limit(1).execute().data)
+    if not owned:
+        raise HTTPException(404, "Answer not found.")  # someone else's answers look missing, not forbidden
+    comment = " ".join((comment or "").split()) or None
+    values = ({"feedback_helpful": None, "feedback_comment": None, "feedback_at": None} if helpful is None else
+              {"feedback_helpful": helpful, "feedback_comment": comment, "feedback_at": datetime.now(timezone.utc)})
+    db.table("tutor_messages").update(values).eq("id", message_id).execute()
+    return {"helpful": values["feedback_helpful"], "comment": values["feedback_comment"]}

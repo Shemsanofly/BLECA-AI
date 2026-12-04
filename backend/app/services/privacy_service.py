@@ -69,7 +69,8 @@ def export(user_id: str) -> dict:
         a["assessment_title"] = titles.get(a["assessment_id"], "")
     conversations = _rows(db, "tutor_conversations", "learner_id", user_id)
     conv_ids = [c["id"] for c in conversations]
-    messages = (db.table("tutor_messages").select("conversation_id,role,content,practice_exercise,created_at")
+    messages = (db.table("tutor_messages").select("conversation_id,role,content,practice_exercise,follow_ups,"
+                        "feedback_helpful,feedback_comment,created_at")
                 .in_("conversation_id", conv_ids).order("created_at").execute().data) if conv_ids else []
     for c in conversations:
         c["messages"] = [m for m in messages if m["conversation_id"] == c["id"]]

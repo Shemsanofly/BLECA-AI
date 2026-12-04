@@ -2,13 +2,13 @@
 
 While streaming, the model writes the learner-facing Markdown answer first, then a
 line holding only META_MARKER, then a small JSON object with the structured fields
-(grounded, cited_numbers, practice_exercise). The answer can be shown as it arrives;
+(grounded, cited_numbers, practice_exercise, follow_ups). The answer can be shown as it arrives;
 the JSON is read and validated once the stream ends.
 """
 import json
 import re
 
-from pydantic import BaseModel, ValidationError
+from pydantic import BaseModel, ValidationError, field_validator
 
 META_MARKER = "<<<META>>>"
 
@@ -17,6 +17,14 @@ class TutorStreamMeta(BaseModel):
     grounded: bool = False
     cited_numbers: list[int] = []
     practice_exercise: str = ""
+    follow_ups: list = []
+
+    @field_validator("follow_ups", mode="before")
+    @classmethod
+    def _any_list(cls, value):
+        # A malformed suggestion list must not cost the citations: keep it loose here
+        # and let clean_follow_ups() tidy it.
+        return value if isinstance(value, list) else []
 
 
 class AnswerSplitter:

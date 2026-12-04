@@ -91,3 +91,57 @@ test("tutor answers cite sources, and history survives a reload", async ({ page 
   await expect(page.getByText("No past conversations yet.").filter({ visible: true })).toBeVisible();
   await expect(page).toHaveURL(/\/tutor$/);
 });
+
+test("rate a tutor answer, add what was wrong, and ask a suggested follow-up", async ({ page }) => {
+  await page.goto("/tutor");
+  const box = page.getByLabel("Ask a question…");
+  await box.fill("What is a variable?");
+  await box.press("Enter");
+  await expect(page.getByText("From course materials")).toBeVisible();
+
+  // Rating: not helpful opens an optional note; the choice survives a reload.
+  const notHelpful = page.getByRole("button", { name: "Not helpful" });
+  await notHelpful.click();
+  await expect(notHelpful).toHaveAttribute("aria-pressed", "true");
+  await page.getByLabel("What was wrong with this answer? (optional)").fill("It needs an example with text.");
+  await page.getByRole("button", { name: "Send", exact: true }).click();
+  await expect(page.getByText("Thanks for your feedback.")).toBeVisible();
+  await page.reload();
+  await expect(page.getByRole("button", { name: "Not helpful" })).toHaveAttribute("aria-pressed", "true");
+  await page.getByRole("button", { name: "Helpful", exact: true }).click();
+  await expect(page.getByRole("button", { name: "Helpful", exact: true })).toHaveAttribute("aria-pressed", "true");
+  await expect(page.getByRole("button", { name: "Not helpful" })).toHaveAttribute("aria-pressed", "false");
+
+  // Suggested follow-ups sit under the latest answer and ask with one tap.
+  const next = page.getByRole("list", { name: "Ask next" });
+  await next.getByRole("button", { name: "How do I change a variable?" }).click();
+  await expect(page.getByText("How do I change a variable?").first()).toBeVisible();
+  await expect(page.getByRole("button", { name: "Copy answer" })).toHaveCount(2);
+  await expect(page.getByRole("list", { name: "Ask next" })).toHaveCount(1);
+});
+
+test("stop a tutor answer part-way", async ({ page }) => {
+  await page.goto("/tutor");
+  const box = page.getByLabel("Ask a question…");
+  await box.fill("Explain variables slowly");
+  await box.press("Enter");
+  await expect(page.getByText("names a value")).toBeVisible();
+  await page.getByRole("button", { name: "Stop answer" }).click();
+
+  // What was written stays, marked as not saved; nothing can be rated and no conversation is created.
+  await expect(page.getByText("Stopped. This answer wasn't saved.")).toBeVisible();
+  await expect(page.getByTestId("tutor-writing")).toHaveCount(0);
+  await expect(page.getByRole("button", { name: "Not helpful" })).toHaveCount(0);
+  await expect(page.getByRole("button", { name: "Stop answer" })).toHaveCount(0);
+  await expect(page).toHaveURL(/\/tutor$/);
+  const shown = await page.getByText("names a value").textContent();
+  await page.waitForTimeout(800);
+  expect(await page.getByText("names a value").textContent()).toBe(shown);
+
+  // Escape stops too.
+  await box.fill("Explain loops slowly");
+  await box.press("Enter");
+  await expect(page.getByTestId("tutor-writing")).toBeVisible();
+  await page.keyboard.press("Escape");
+  await expect(page.getByText("Stopped. This answer wasn't saved.")).toHaveCount(2);
+});

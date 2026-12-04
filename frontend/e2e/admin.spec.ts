@@ -258,3 +258,28 @@ test("course analytics show progress, where learners stop and the hardest questi
   await page.getByRole("link", { name: "Back to editor" }).click();
   await expect(page.getByLabel("Module title", { exact: true }).first()).toHaveValue("Spreadsheets");
 });
+
+test("staff review tutor answers learners found unhelpful or that had no course sources", async ({ page }) => {
+  await page.goto("/admin");
+  await page.getByRole("link", { name: /Tutor answers/ }).first().click();
+  await expect(page.getByRole("heading", { level: 1, name: "Tutor answers" })).toBeVisible();
+  await expect(page.getByText("9 of 12 ratings")).toBeVisible();
+  await expect(page.getByText("75%")).toBeVisible();
+
+  const answers = page.getByRole("region", { name: "Answers to check" });
+  const filter = (name: string) => answers.getByRole("group", { name: "Show answers" }).getByRole("button", { name: new RegExp(`^${name}`) });
+  await expect(filter("Not helpful")).toHaveAttribute("aria-pressed", "true");
+  const first = answers.getByRole("article").first();
+  await expect(first).toContainText("What does a cell hold?");
+  await expect(first).toContainText("Didn't explain formulas");
+  await first.getByText("Show the tutor's answer").click();
+  await expect(first.getByText("or a formula")).toBeVisible();
+
+  await filter("No course sources").click();
+  await expect(answers.getByRole("article")).toHaveCount(1);
+  await expect(answers.getByRole("article")).toContainText("How do pivot tables work?");
+  await expect(answers.getByText("consider adding material on it")).toBeVisible();
+
+  await filter("Helpful").click();
+  await expect(answers.getByRole("article")).toContainText("Asked across all courses");
+});

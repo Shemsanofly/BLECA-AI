@@ -2,7 +2,7 @@
  * Privacy notice text. It describes what this codebase actually does; review it (and
  * the services named) with whoever is responsible for data protection before a pilot.
  */
-export const PRIVACY_UPDATED = "2026-12-02";
+export const PRIVACY_UPDATED = "2026-12-04";
 
 type Section = { title: string; body: string[] };
 
@@ -14,7 +14,7 @@ export const PRIVACY: Record<"en" | "sw", { intro: string; sections: Section[] }
         "Your account: your name and email address. Your password is handled by our sign-in provider (Supabase); we never see it.",
         "Your learning profile: your interests, goals, education level, current level and preferred language.",
         "Your learning activity: courses you join, lessons you complete, your assessment answers and scores, your skill levels and your learning roadmap.",
-        "Your questions to the AI Tutor and its answers.",
+        "Your questions to the AI Tutor, its answers, and whether you rated an answer helpful (with any note you added).",
         "Mentoring: who your mentor is, and the dates and notes of your sessions.",
         "Your certificates and the notifications we send you.",
         "Technical information: error reports from the app (without your name or email address) and basic server logs of which pages were requested.",
@@ -32,6 +32,7 @@ export const PRIVACY: Record<"en" | "sw", { intro: string; sections: Section[] }
       { title: "Who can see your information", body: [
         "You can see all of it.",
         "Course instructors and administrators can see your progress and assessment answers so they can run courses and review your work.",
+        "To improve courses, instructors and administrators can see AI Tutor questions and answers about their courses, with any rating and note, but not who asked them.",
         "Your mentor can see your name, email address, goals, interests, how many courses you have taken, and your session notes.",
         "Anyone you give a certificate code to can check it is genuine. They see your name, the course and the date.",
         "Service providers process information for us: Supabase (sign-in and file storage), Google (Gemini AI), our hosting providers, and, if enabled, our email and error-reporting services. They may only use it to provide their service to us.",
@@ -58,7 +59,7 @@ export const PRIVACY: Record<"en" | "sw", { intro: string; sections: Section[] }
         "Akaunti yako: jina lako na barua pepe yako. Nenosiri lako linashughulikiwa na mtoa huduma wetu wa kuingia (Supabase); sisi hatulioni kamwe.",
         "Wasifu wako wa kujifunza: unachopenda, malengo yako, kiwango chako cha elimu, kiwango chako cha sasa na lugha unayopendelea.",
         "Shughuli zako za kujifunza: kozi unazojiunga nazo, masomo unayokamilisha, majibu na alama za tathmini zako, viwango vya ujuzi wako na ramani yako ya kujifunza.",
-        "Maswali yako kwa Mkufunzi wa AI na majibu yake.",
+        "Maswali yako kwa Mkufunzi wa AI, majibu yake, na kama ulitathmini jibu kuwa lilisaidia (pamoja na maelezo yoyote uliyoongeza).",
         "Ushauri: mshauri wako ni nani, na tarehe na maelezo ya vikao vyako.",
         "Vyeti vyako na arifa tunazokutumia.",
         "Taarifa za kiufundi: ripoti za hitilafu kutoka kwenye programu (bila jina lako wala barua pepe yako) na kumbukumbu za msingi za seva kuhusu kurasa zilizoombwa.",
@@ -76,6 +77,7 @@ export const PRIVACY: Record<"en" | "sw", { intro: string; sections: Section[] }
       { title: "Nani anaweza kuona taarifa zako", body: [
         "Wewe unaweza kuziona zote.",
         "Wakufunzi wa kozi na wasimamizi wanaweza kuona maendeleo yako na majibu ya tathmini ili waendeshe kozi na kukagua kazi yako.",
+        "Ili kuboresha kozi, wakufunzi na wasimamizi wanaweza kuona maswali na majibu ya Mkufunzi wa AI kuhusu kozi zao, pamoja na tathmini na maelezo yoyote, lakini si nani aliyeuliza.",
         "Mshauri wako anaweza kuona jina lako, barua pepe yako, malengo yako, unachopenda, idadi ya kozi ulizosoma, na maelezo ya vikao vyenu.",
         "Mtu yeyote unayempa namba ya cheti anaweza kuhakiki kama ni halali. Ataona jina lako, kozi na tarehe.",
         "Watoa huduma huchakata taarifa kwa niaba yetu: Supabase (kuingia na kuhifadhi faili), Google (AI ya Gemini), watoa huduma wetu wa kupangisha mfumo, na, ikiwa zimewashwa, huduma zetu za barua pepe na za kuripoti hitilafu. Wanaruhusiwa kuzitumia kutupa huduma zao tu.",

@@ -31,7 +31,7 @@ export default function AppLayout({ children }: { children: React.ReactNode }) {
     ["/dashboard", t("home")], ["/courses", t("courses")], ["/roadmap", t("roadmap")], ["/tutor", t("tutor")],
     ["/onboarding", t("stepProfile")], ["/assessment", t("stepAssessment")], ["/mentor", t("myMentees")],
     ["/certificates", t("certificates")], ["/results", t("myResults")], ["/account", t("account")], ["/admin/courses", t("courseManagement")], ["/admin/reviews", t("reviews")],
-    ["/admin/mentoring", t("mentoring")], ["/admin/certificates", t("certificates")], ["/admin", t("admin")],
+    ["/admin/tutor-answers", t("tutorAnswers")], ["/admin/mentoring", t("mentoring")], ["/admin/certificates", t("certificates")], ["/admin", t("admin")],
   ] as const).find(([href]) => path === href || path.startsWith(`${href}/`));
   const pageTitle = <PageTitle title={section ? section[1] : null} />;
 
@@ -93,6 +93,7 @@ export default function AppLayout({ children }: { children: React.ReactNode }) {
       { href: "/admin", label: t("overview"), icon: ShieldIcon, exact: true },
       { href: "/admin/courses", label: t("courseManagement"), icon: LayersIcon },
       { href: "/admin/reviews", label: t("reviews"), icon: ClipboardIcon },
+      { href: "/admin/tutor-answers", label: t("tutorAnswers"), icon: ChatIcon },
       ...(isAdmin ? [
         { href: "/admin/mentoring", label: t("mentoring"), icon: UsersIcon },
         { href: "/admin/certificates", label: t("certificates"), icon: AwardIcon },

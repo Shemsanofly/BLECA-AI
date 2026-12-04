@@ -25,9 +25,13 @@ export interface RoadmapItem { position: number; reason: string; status: string;
 export interface Roadmap { id: string; version: number; rationale: string; roadmap_items: RoadmapItem[] }
 export interface ProfileAnalysis { summary: string; suggested_level: string; recommended_track: string; focus_skills: string[] }
 export interface TutorSource { chunk_id: string; material_id: string; material_title: string; course_id: string | null; course_title: string | null; page_number: number | null; excerpt: string }
-export interface TutorReply { answer: string; grounded: boolean; sources: TutorSource[]; practice_exercise: string | null; conversation_id: string | null }
+export interface TutorReply { answer: string; grounded: boolean; sources: TutorSource[]; practice_exercise: string | null; follow_ups: string[]; conversation_id: string | null; message_id: string | null }
 export interface TutorConversationSummary { id: string; course_id: string | null; course_title: string | null; title: string; created_at: string; last_message_at: string | null }
-export interface TutorMessage { id: string; role: "user" | "assistant"; content: string; grounded: boolean; sources: TutorSource[]; practice_exercise: string | null; created_at: string }
+export interface TutorMessage { id: string; role: "user" | "assistant"; content: string; grounded: boolean; sources: TutorSource[]; practice_exercise: string | null; follow_ups: string[]; helpful: boolean | null; feedback_comment: string | null; created_at: string }
+export interface TutorFeedback { helpful: boolean | null; comment: string | null }
+export type TutorReviewFilter = "unhelpful" | "ungrounded" | "helpful";
+export interface TutorReviewItem { id: string; question: string | null; answer: string; grounded: boolean; helpful: boolean | null; comment: string | null; course_id: string | null; course_title: string | null; created_at: string }
+export interface TutorReview { summary: { days: number; answers: number; ungrounded: number; rated: number; helpful: number; unhelpful: number }; items: TutorReviewItem[] }
 export interface TutorConversationDetail { id: string; course_id: string | null; course_title: string | null; messages: TutorMessage[] }
 
 export type Role = "admin" | "instructor" | "mentor" | "learner";

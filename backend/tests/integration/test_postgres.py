@@ -185,6 +185,46 @@ def test_quiz_pass_and_lessons_complete_the_course_and_issue_a_certificate(pg):
     assert certificate_service.verify(cert["code"])["learner_name"] == "Amina Juma"
 
 
+def test_tutor_follow_ups_feedback_and_staff_review(pg):
+    from app.schemas.agents import TutorOutput
+    from app.services import privacy_service, tutor_review, tutor_service
+    db = pg["db"]
+    admin = _person(db, "Admin", ("admin",))
+    teacher, stranger = _person(db, "Teacher", ("instructor",)), _person(db, "Stranger", ("instructor",))
+    learner = _person(db, "Neema")
+    course = _course(db, title="Tutor review course")
+    db.table("course_instructors").insert({"course_id": course, "instructor_id": teacher}).execute()
+
+    def ask(question, course_id, grounded):
+        out = TutorOutput(answer=f"Answer to {question}", grounded=grounded, source_chunk_ids=[],
+                          follow_ups=["What next?", "Show an example"])
+        tutor_service.save_turn(learner, None, course_id, question, out)
+        return out.message_id
+
+    vague = ask("What is a loop?", course, False)
+    fine = ask("What is a list?", course, False)
+    across = ask("What is a dict?", None, False)   # asked across all courses: admins only
+    tutor_service.set_feedback(learner, vague, False, "Too vague")
+    tutor_service.set_feedback(learner, fine, True, None)
+    tutor_service.set_feedback(learner, across, False, None)
+
+    conv = tutor_service.list_conversations(learner)[-1]["id"]
+    answer = tutor_service.get_conversation(learner, conv)["messages"][1]
+    assert answer["follow_ups"] == ["What next?", "Show an example"] and answer["helpful"] is False
+
+    unhelpful = tutor_review.review(teacher, {"instructor"}, "unhelpful")
+    assert [(i["question"], i["comment"], i["course_title"]) for i in unhelpful["items"]] == [
+        ("What is a loop?", "Too vague", "Tutor review course")]
+    assert unhelpful["summary"] == {"days": 30, "answers": 2, "ungrounded": 2, "rated": 2, "helpful": 1, "unhelpful": 1}
+    assert [i["id"] for i in tutor_review.review(teacher, {"instructor"}, "helpful")["items"]] == [fine]
+    assert {i["id"] for i in tutor_review.review(admin, {"admin"}, "unhelpful")["items"]} >= {vague, across}
+    assert tutor_review.review(stranger, {"instructor"}, "ungrounded")["items"] == []
+
+    exported = privacy_service.export(learner)["tutor_conversations"]
+    rated = [m for c in exported for m in c["messages"] if m["feedback_helpful"] is False]
+    assert {m["feedback_comment"] for m in rated} == {"Too vague", None}
+
+
 def test_course_analytics_count_progress_and_quiz_results_for_course_staff_only(pg):
     from fastapi import HTTPException
     from app.services import assessment_service, course_analytics, course_management as cm, course_service

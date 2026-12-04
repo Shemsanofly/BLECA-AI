@@ -4,8 +4,8 @@ import Link from "next/link";
 import { api } from "@/lib/api";
 import { useMe } from "@/lib/me";
 import { useT } from "@/lib/i18n";
-import type { Certificate, ManagedCourse, Mentorship, ReviewSummary } from "@/lib/types";
-import { ArrowRightIcon, AwardIcon, ClipboardIcon, LayersIcon, UsersIcon } from "@/components/icons";
+import type { Certificate, ManagedCourse, Mentorship, ReviewSummary, TutorReview } from "@/lib/types";
+import { ArrowRightIcon, AwardIcon, ChatIcon, ClipboardIcon, LayersIcon, UsersIcon } from "@/components/icons";
 import { RoleManager } from "@/components/role-manager";
 import { Badge, Card, PageHeader, Section, Stat, Toast } from "@/components/ui";
 
@@ -19,11 +19,13 @@ export default function Admin() {
   const [courses, setCourses] = useState<ManagedCourse[] | null>(null);
   const [mentorships, setMentorships] = useState<number | null>(null);
   const [certs, setCerts] = useState<number | null>(null);
+  const [unhelpful, setUnhelpful] = useState<number | null>(null);
 
   useEffect(() => {
     // Each figure loads on its own; a failure just leaves a dash.
     api<ReviewSummary[]>("/reviews/attempts?status=pending").then((r) => setPending(r.length)).catch(() => {});
     api<ManagedCourse[]>("/admin/courses").then(setCourses).catch(() => {});
+    api<TutorReview>("/tutor/review?filter=unhelpful").then((r) => setUnhelpful(r.summary.unhelpful)).catch(() => {});
     if (isAdmin) {
       api<Mentorship[]>("/admin/mentoring/assignments").then((r) => setMentorships(r.length)).catch(() => {});
       api<Certificate[]>("/admin/certificates").then((r) => setCerts(r.filter((c) => c.status === "issued").length)).catch(() => {});
@@ -37,6 +39,7 @@ export default function Admin() {
   const tools = [
     { href: "/admin/reviews", icon: ClipboardIcon, title: t("reviews"), body: t("reviewsIntro"), count: pending },
     { href: "/admin/courses", icon: LayersIcon, title: t("courseManagement"), body: t("courseManagementIntro"), count: null },
+    { href: "/admin/tutor-answers", icon: ChatIcon, title: t("tutorAnswers"), body: t("tutorAnswersTool"), count: unhelpful },
     ...(isAdmin ? [
       { href: "/admin/mentoring", icon: UsersIcon, title: t("mentoring"), body: t("mentoringIntro"), count: null },
       { href: "/admin/certificates", icon: AwardIcon, title: t("certificates"), body: t("certificatesIntro"), count: null },

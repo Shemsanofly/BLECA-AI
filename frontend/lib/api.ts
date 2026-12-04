@@ -38,14 +38,16 @@ export class StreamUnavailableError extends Error {}
  * POST JSON and read a server-sent-event reply, calling `onEvent(name, data)` for each
  * event as it arrives. Resolves when the stream ends. If `onEvent` throws, reading stops
  * and the error is passed on. Errors before streaming starts are thrown like `api()`.
+ * Aborting `signal` stops reading and closes the connection, which stops the server too.
  */
-export async function postStream(path: string, body: unknown, onEvent: (event: string, data: any) => void): Promise<void> {
+export async function postStream(path: string, body: unknown, onEvent: (event: string, data: any) => void, signal?: AbortSignal): Promise<void> {
   const { data } = await sb().auth.getSession();
   const token = data.session?.access_token;
   const res = await fetch(`${process.env.NEXT_PUBLIC_API_URL}/api/v1${path}`, {
     method: "POST",
     headers: { "Content-Type": "application/json", Accept: "text/event-stream", ...(token ? { Authorization: `Bearer ${token}` } : {}) },
     body: JSON.stringify(body),
+    signal,
   });
   if (res.status === 404 || res.status === 405) throw new StreamUnavailableError(res.statusText);
   if (!res.ok) {
