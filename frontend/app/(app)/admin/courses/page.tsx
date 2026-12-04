@@ -2,6 +2,7 @@
 
 import { useCallback, useEffect, useRef, useState } from "react";
 import Link from "next/link";
+import { useRouter } from "next/navigation";
 import { api, patch, post, put } from "@/lib/api";
 import { useMe } from "@/lib/me";
 import { useT } from "@/lib/i18n";
@@ -12,6 +13,7 @@ import { AlertIcon, BookIcon, ChartIcon, CheckIcon, ChevronDownIcon, EyeIcon, Cl
 import { CourseCover } from "@/components/course-cover";
 import { MarkdownEditor } from "@/components/markdown-editor";
 import { useConfirm } from "@/components/confirm";
+import { useAutosave, type AutosaveItem, type ItemSaveState } from "@/lib/autosave";
 
 type LessonDraft = { title: string; content: string };
 type QuizOption = { id: string; text: string };
@@ -20,10 +22,14 @@ type QuizDraft = { title: string; pass_mark: number; questions: QuizQuestionDraf
 type CourseFields = Pick<ManagedCourse, "title" | "description" | "level" | "language">;
 type StatusFilter = "all" | ManagedCourse["status"];
 
-/** Unsaved edits, kept apart from server data so saving or reloading one item never discards another's edits. */
+/**
+ * Unsaved edits, kept apart from server data so saving or reloading one item never discards
+ * another's edits. Each edit is a new object on every change, which autosave uses to tell
+ * whether the value it saved is still the latest.
+ */
 type Edits = {
   course?: Partial<CourseFields>;
-  modules: Record<string, string>;
+  modules: Record<string, { title: string }>;
   lessons: Record<string, { title?: string; content?: string }>;
 };
 const noEdits = (): Edits => ({ modules: {}, lessons: {} });
@@ -82,11 +88,61 @@ function ItemControls({ index, count, disabled, onMove, onDelete, deleteLabel }:
   );
 }
 
-/** "Unsaved changes" pill. `compact` shows only the dot on phones, where the row is narrow. */
-const DirtyBadge = ({ compact = false }: { compact?: boolean }) => {
+/** One item's autosave state. `compact` shows only the dot on phones, where the row is narrow. */
+function SaveBadge({ state, compact = false }: { state: ItemSaveState | null; compact?: boolean }) {
   const { t } = useT();
-  return <Badge tone="amber" className={compact ? "max-sm:gap-0 max-sm:px-1.5 max-sm:py-1.5" : ""}><span className={compact ? "max-sm:sr-only" : ""}>{t("unsavedChanges")}</span></Badge>;
-};
+  if (!state) return null;
+  const text = compact ? "max-sm:sr-only" : "";
+  if (state === "saving" || state === "pending") {
+    return <span className="inline-flex shrink-0 items-center gap-1.5 text-xs font-medium text-slate-500"><Spinner className="h-3 w-3" /><span className={text}>{t("savingNow")}</span></span>;
+  }
+  const failed = state === "error";
+  return <Badge tone={failed ? "red" : "amber"} className={compact ? "max-sm:gap-0 max-sm:px-1.5 max-sm:py-1.5" : ""}><span className={text}>{failed ? t("saveFailed") : t("notSavedYet")}</span></Badge>;
+}
+
+/** Why an item isn't saved: a field to fix, or a failed save with a retry button. */
+function SaveNote({ problem, error, onRetry, className = "" }: { problem?: string | null; error?: string; onRetry: () => void; className?: string }) {
+  const { t } = useT();
+  if (!problem && !error) return null;
+  return (
+    <p className={`flex flex-wrap items-center gap-x-1.5 gap-y-1 text-xs leading-relaxed ${error ? "text-red-700" : "text-sun-800"} ${className}`}>
+      <AlertIcon size={14} className="shrink-0" />
+      <span><strong className="font-semibold">{error ? t("saveFailed") : t("notSavedYet")}.</strong> {error || problem}</span>
+      {error && <button type="button" onClick={onRetry} className="rounded font-semibold underline underline-offset-2 hover:text-red-800">{t("retrySave")}</button>}
+    </p>
+  );
+}
+
+/** The editor-wide autosave status, kept in the sticky section bar so it's always in view. */
+function SaveStatus({ saving, problems, errors, savedAt, onRetry, onFix }: {
+  saving: boolean; problems: number; errors: number; savedAt: number | null; onRetry: () => void; onFix: () => void;
+}) {
+  const { t } = useT();
+  const pill = "inline-flex min-h-[36px] shrink-0 items-center gap-1.5 rounded-lg px-2.5 text-xs font-medium";
+  let body: React.ReactNode;
+  if (errors) {
+    body = <button type="button" onClick={onRetry} className={`${pill} bg-red-50 text-red-800 ring-1 ring-inset ring-red-200 hover:bg-red-100`}>
+      <AlertIcon size={14} /><span className="max-sm:sr-only lg:max-xl:sr-only">{t("saveFailed")} · </span>{t("retrySave")}
+    </button>;
+  } else if (problems) {
+    const text = problems === 1 ? t("cantSaveOne") : t("cantSaveMany").replace("{count}", String(problems));
+    body = <button type="button" onClick={onFix} title={text} className={`${pill} bg-sun-50 text-sun-900 ring-1 ring-inset ring-sun-200 hover:bg-sun-100`}>
+      <AlertIcon size={14} /><span className="max-sm:sr-only lg:max-xl:sr-only">{text}</span>
+    </button>;
+  } else if (saving) {
+    body = <span className={`${pill} text-slate-600`}><Spinner className="h-3.5 w-3.5" /><span className="max-sm:sr-only lg:max-xl:sr-only">{t("savingNow")}</span></span>;
+  } else {
+    const text = savedAt ? t("allSaved") : t("autosaveOn");
+    body = <span className={`${pill} text-slate-600`} title={text}><CheckIcon size={14} className="text-brand-600" /><span className="max-sm:sr-only lg:max-xl:sr-only">{text}</span></span>;
+  }
+  return (
+    <>
+      {body}
+      {/* Only failures are announced, so screen readers aren't interrupted while typing. */}
+      <span role="status" className="sr-only">{errors ? t("saveFailed") : ""}</span>
+    </>
+  );
+}
 
 /** One of the editor's white panels, with an icon, a heading and an optional summary line. */
 function Panel({ id, icon, title, meta, aside, children, footer }: {
@@ -174,6 +230,7 @@ export default function CourseManagementPage() {
   const me = useMe();
   const { t } = useT();
   const confirm = useConfirm();
+  const router = useRouter();
   const isAdmin = me.roles.includes("admin");
   const isStaff = isAdmin || me.roles.includes("instructor");
   const [courses, setCourses] = useState<ManagedCourse[]>([]);
@@ -197,30 +254,12 @@ export default function CourseManagementPage() {
   const [message, setMessage] = useState("");
   const [activeSection, setActiveSection] = useState<SectionId>("course-details");
   const loadSeq = useRef(0);
+  /** The open course and assessment draft, read by saves that finish after the page has moved on. */
+  const openId = useRef<string | null>(null);
+  const quizRef = useRef<QuizDraft>(quizDraft);
   const workspaceRef = useRef<HTMLDivElement>(null);
   const clearMessage = useCallback(() => setMessage(""), []);
   const clearError = useCallback(() => setError(""), []);
-
-  const draftsDirty = Object.values(lessonDrafts).some((d) => d.title.trim() || d.content.trim()) || !!moduleTitle.trim();
-  const dirty = !!edits.course || Object.keys(edits.modules).length > 0 || Object.keys(edits.lessons).length > 0 || quizDirty || draftsDirty;
-
-  // Warn before leaving with unsaved work: closing the tab, reloading, or following an in-app link.
-  useEffect(() => {
-    if (!dirty) return;
-    const onBeforeUnload = (e: BeforeUnloadEvent) => { e.preventDefault(); e.returnValue = ""; };
-    const onClick = (e: MouseEvent) => {
-      const a = (e.target as HTMLElement).closest("a");
-      if (!a || a.target === "_blank" || e.metaKey || e.ctrlKey || e.shiftKey || e.button !== 0) return;
-      const url = new URL(a.href, location.href);
-      if (url.origin !== location.origin) return;
-      // Jumping to a section of this page doesn't leave it.
-      if (url.hash && url.pathname === location.pathname && url.search === location.search) return;
-      if (!window.confirm(t("unsavedLeave"))) { e.preventDefault(); e.stopPropagation(); }
-    };
-    window.addEventListener("beforeunload", onBeforeUnload);
-    document.addEventListener("click", onClick, true);
-    return () => { window.removeEventListener("beforeunload", onBeforeUnload); document.removeEventListener("click", onClick, true); };
-  }, [dirty, t]);
 
   const loadCourses = useCallback(async () => {
     try { setCourses(await api<ManagedCourse[]>("/admin/courses")); }
@@ -242,19 +281,22 @@ export default function CourseManagementPage() {
       api<any>(`/admin/courses/${encodeURIComponent(id)}/assessment`),
     ]);
     if (seq !== loadSeq.current) return;
+    openId.current = result.id;
     setCourse(result);
     // Keep the open course in the address, so reloading or coming back from the preview reopens it.
     window.history.replaceState(window.history.state, "", `/admin/courses?course=${encodeURIComponent(id)}`);
     setEdits(noEdits()); setLessonDrafts({}); setModuleTitle(""); setQuizDirty(false);
     setActiveSection("course-details");
     setQuizSaved(!!quiz);
-    setQuizDraft(quiz ? {
+    const draft: QuizDraft = quiz ? {
       title: quiz.title, pass_mark: Number(quiz.pass_mark),
       questions: quiz.questions.map((q: any) => ({
         type: q.type, prompt: q.prompt, options: q.options,
         correct_answer: q.correct_answer, points: Number(q.points),
       })),
-    } : blankQuiz());
+    } : blankQuiz();
+    quizRef.current = draft;
+    setQuizDraft(draft);
   }, []);
 
   useEffect(() => { if (isStaff) loadCourses(); }, [isStaff, loadCourses]);
@@ -316,7 +358,7 @@ export default function CourseManagementPage() {
 
   async function selectCourse(id: string) {
     if (id === course?.id) return;
-    if (dirty && !(await confirm({ title: t("unsavedLeave"), destructive: true }))) return;
+    if (!(await readyToLeave())) return;
     const ok = await act(`open:${id}`, () => openCourse(id));
     // On narrow screens the editor sits below the list: bring it into view.
     if (ok && window.matchMedia("(max-width: 1023px)").matches) {
@@ -327,7 +369,7 @@ export default function CourseManagementPage() {
 
   async function createCourse(e: React.FormEvent) {
     e.preventDefault();
-    if (dirty && !(await confirm({ title: t("unsavedLeave"), destructive: true }))) return;
+    if (!(await readyToLeave())) return;
     await act("structure:create", async () => {
       const created = await post<{ id: string }>("/admin/courses", {
         title: createTitle, description: createDescription, level: "beginner", language: "en",
@@ -343,8 +385,6 @@ export default function CourseManagementPage() {
     requestAnimationFrame(() => focusCreateTitle());
   }
 
-  if (!isStaff) return <Card><p className="text-sm">{t("managerNotAuthorized")}</p></Card>;
-
   const id = course?.id || "";
   const base = `/admin/courses/${encodeURIComponent(id)}`;
   const editable = course?.status === "draft";
@@ -354,18 +394,133 @@ export default function CourseManagementPage() {
     level: edits.course?.level ?? course.level,
     language: edits.course?.language ?? course.language,
   };
-  const setCourseField = (changes: Partial<CourseFields>) => setEdits((e) => ({ ...e, course: { ...e.course, ...changes } }));
-  const moduleTitleOf = (m: CourseModule) => edits.modules[m.id] ?? m.title;
+  const moduleTitleOf = (m: CourseModule) => edits.modules[m.id]?.title ?? m.title;
   const lessonOf = (l: CourseLesson) => ({ title: edits.lessons[l.id]?.title ?? l.title, content: edits.lessons[l.id]?.content ?? (l.content || "") });
   const clearModuleEdit = (mid: string) => setEdits((e) => { const modules = { ...e.modules }; delete modules[mid]; return { ...e, modules }; });
   const clearLessonEdit = (lid: string) => setEdits((e) => { const lessons = { ...e.lessons }; delete lessons[lid]; return { ...e, lessons }; });
 
-  const sectionDirty: Record<SectionId, boolean> = {
-    "course-details": !!edits.course,
-    "course-outline": Object.keys(edits.modules).length > 0 || Object.keys(edits.lessons).length > 0 || draftsDirty,
-    "course-assessment": quizDirty,
-    "course-materials": false,
+  // --- Autosave: every edit is saved on its own once typing pauses. ---
+  /** The first thing stopping the assessment from saving, mirroring the server's checks. */
+  const quizProblem = (d: QuizDraft): string | null => {
+    if (!d.title.trim()) return t("problemQuizTitle");
+    if (!Number.isFinite(d.pass_mark) || d.pass_mark < 0 || d.pass_mark > 100) return t("problemPassMark");
+    for (let i = 0; i < d.questions.length; i++) {
+      const q = d.questions[i];
+      const n = String(i + 1);
+      if (!q.prompt.trim()) return t("problemPrompt").replace("{number}", n);
+      if (q.options.some((o) => !o.text.trim())) return t("problemOptions").replace("{number}", n);
+      if (missingCorrect(q)) return t("problemCorrect").replace("{number}", n);
+      if (!(Number(q.points) > 0 && Number(q.points) <= 100)) return t("problemPoints").replace("{number}", n);
+    }
+    return null;
   };
+
+  // Each save applies its change locally instead of reloading, so other unsaved edits stay put,
+  // and clears the edit only if nothing was typed while it was being sent.
+  const saveItems: AutosaveItem[] = [];
+  if (course && fields && editable) {
+    const courseId = course.id;
+    const stillOpen = () => openId.current === courseId; // a save may finish after another course is opened
+    if (edits.course) {
+      const snap = edits.course;
+      const body = { title: fields.title, description: fields.description || "", level: fields.level || "beginner", language: fields.language };
+      saveItems.push({ key: "course", version: snap, problem: body.title.trim() ? null : t("problemCourseTitle"), save: async () => {
+        await patch(base, body);
+        if (!stillOpen()) return;
+        setCourse((c) => c && { ...c, ...body });
+        setCourses((list) => list.map((c) => (c.id === courseId ? { ...c, title: body.title } : c)));
+        setEdits((e) => (e.course === snap ? { ...e, course: undefined } : e));
+      } });
+    }
+    for (const m of course.modules) {
+      const moduleEdit = edits.modules[m.id];
+      if (moduleEdit) saveItems.push({ key: `module:${m.id}`, version: moduleEdit, problem: moduleEdit.title.trim() ? null : t("problemModuleTitle"), save: async () => {
+        await patch(`${base}/modules/${m.id}`, { title: moduleEdit.title });
+        if (!stillOpen()) return;
+        setCourse((c) => c && { ...c, modules: c.modules.map((x) => (x.id === m.id ? { ...x, title: moduleEdit.title } : x)) });
+        setEdits((e) => { if (e.modules[m.id] !== moduleEdit) return e; const modules = { ...e.modules }; delete modules[m.id]; return { ...e, modules }; });
+      } });
+      for (const l of m.lessons) {
+        const lessonEdit = edits.lessons[l.id];
+        if (!lessonEdit) continue;
+        const values = lessonOf(l);
+        saveItems.push({ key: `lesson:${l.id}`, version: lessonEdit, problem: values.title.trim() ? null : t("problemLessonTitle"), save: async () => {
+          await patch(`${base}/modules/${m.id}/lessons/${l.id}`, values);
+          if (!stillOpen()) return;
+          setCourse((c) => c && { ...c, modules: c.modules.map((x) => (x.id === m.id
+            ? { ...x, lessons: x.lessons.map((y) => (y.id === l.id ? { ...y, ...values } : y)) } : x)) });
+          setEdits((e) => { if (e.lessons[l.id] !== lessonEdit) return e; const lessons = { ...e.lessons }; delete lessons[l.id]; return { ...e, lessons }; });
+        } });
+      }
+    }
+    if (quizDirty) {
+      const snap = quizDraft;
+      saveItems.push({ key: "quiz", version: snap, problem: quizProblem(snap), save: async () => {
+        await put(`${base}/assessment`, { ...snap, questions: snap.questions.map((q) => ({ ...q, points: Number(q.points) })) });
+        if (!stillOpen()) return;
+        setQuizSaved(true);
+        if (quizRef.current === snap) setQuizDirty(false);
+      } });
+    }
+  }
+  const autosave = useAutosave(saveItems);
+  /** Change an edit and restart the autosave timer. */
+  const edit = (fn: (e: Edits) => Edits) => { setEdits(fn); autosave.touch(); };
+  const setCourseField = (changes: Partial<CourseFields>) => edit((e) => ({ ...e, course: { ...e.course, ...changes } }));
+
+  // Text typed into "Add module" / "Add lesson" isn't saved until it's added.
+  const draftsDirty = Object.values(lessonDrafts).some((d) => d.title.trim() || d.content.trim()) || !!moduleTitle.trim();
+  const unsaved = autosave.unsaved || draftsDirty;
+
+  /** Before leaving the course: save what can be saved, and ask only if something still isn't. */
+  async function readyToLeave() {
+    if ((await autosave.flush()) && !draftsDirty) return true;
+    return confirm({ title: t("unsavedLeave"), destructive: true });
+  }
+
+  // Leaving the page: an in-app link saves first and asks only if something can't be saved;
+  // closing the tab or reloading gets the browser's own warning.
+  const flush = useRef(autosave.flush);
+  flush.current = autosave.flush;
+  useEffect(() => {
+    if (!unsaved) return;
+    const onBeforeUnload = (e: BeforeUnloadEvent) => { e.preventDefault(); e.returnValue = ""; };
+    const onClick = (e: MouseEvent) => {
+      const a = (e.target as HTMLElement).closest("a");
+      if (!a || a.target === "_blank" || a.hasAttribute("download") || e.metaKey || e.ctrlKey || e.shiftKey || e.button !== 0) return;
+      const url = new URL(a.href, location.href);
+      if (url.origin !== location.origin) return;
+      // Jumping to a section of this page doesn't leave it.
+      if (url.hash && url.pathname === location.pathname && url.search === location.search) return;
+      e.preventDefault(); e.stopPropagation();
+      flush.current().then((saved) => {
+        if ((saved && !draftsDirty) || window.confirm(t("unsavedLeave"))) router.push(url.pathname + url.search + url.hash);
+      });
+    };
+    window.addEventListener("beforeunload", onBeforeUnload);
+    document.addEventListener("click", onClick, true);
+    return () => { window.removeEventListener("beforeunload", onBeforeUnload); document.removeEventListener("click", onClick, true); };
+  }, [unsaved, draftsDirty, t, router]);
+
+  const sectionOf = (key: string): SectionId | null =>
+    key === "course" ? "course-details" : key === "quiz" ? "course-assessment" : /^(module|lesson):/.test(key) ? "course-outline" : null;
+  /** Sections with something that can't be saved as it is, or failed to save. */
+  const sectionAttention: Record<SectionId, boolean> = { "course-details": false, "course-outline": draftsDirty, "course-assessment": false, "course-materials": false };
+  for (const item of saveItems) {
+    const state = autosave.state(item.key);
+    const section = sectionOf(item.key);
+    if (section && (state === "problem" || state === "error")) sectionAttention[section] = true;
+  }
+  const showFirstProblem = () => {
+    const first = autosave.errors[0]?.key || autosave.problems[0]?.key;
+    const section = first && sectionOf(first);
+    if (section) document.getElementById(section)?.scrollIntoView({ block: "start" });
+  };
+  const itemNote = (key: string, className?: string) => (
+    <SaveNote problem={autosave.state(key) === "problem" ? saveItems.find((i) => i.key === key)?.problem : null}
+      error={autosave.error(key)} onRetry={() => autosave.retry()} className={className} />
+  );
+
   // --- Publish checklist (judged on saved data, which is what gets published) ---
   const names = (list: string[]) => list.length > 3 ? `${list.slice(0, 3).join(", ")} +${list.length - 3}` : list.join(", ");
   const checks: Check[] = [];
@@ -374,12 +529,12 @@ export default function CourseManagementPage() {
     const emptyModules = course.modules.filter((m) => m.lessons.length === 0).map((m) => m.title);
     const emptyLessons = allLessons.filter((l) => !(l.content || "").trim()).map((l) => l.title);
     const pendingMaterials = course.learning_materials.filter((m) => !m.is_approved || m.ingest_status === "failed").map((m) => m.title);
-    const dirtySection = SECTIONS.find((s) => sectionDirty[s]) || "course-details";
+    const unsavedSection = SECTIONS.find((s) => sectionAttention[s]) || saveItems.map((i) => sectionOf(i.key)).find((s) => s) || "course-details";
     checks.push(
       { key: "lesson", required: true, ok: allLessons.length > 0, label: t("checkHasLesson"), section: "course-outline" },
       { key: "content", required: true, ok: emptyLessons.length < allLessons.length, label: t("checkHasContent"), section: "course-outline" },
       { key: "assessment", required: true, ok: quizSaved, label: t("checkAssessment"), detail: t("checkAssessmentHelp"), section: "course-assessment" },
-      { key: "saved", required: true, ok: !dirty, label: t("checkSaved"), detail: t("checkSavedHelp"), section: dirtySection },
+      { key: "saved", required: true, ok: !unsaved, label: t("checkSaved"), detail: t("checkSavedHelp"), section: unsavedSection },
       { key: "description", required: false, ok: !!(course.description || "").trim(), label: t("checkDescription"), detail: t("checkDescriptionHelp"), section: "course-details" },
       { key: "modules", required: false, ok: emptyModules.length === 0, label: t("checkModulesFilled"), detail: t("emptyIn").replace("{names}", names(emptyModules)), section: "course-outline" },
       { key: "lessons", required: false, ok: emptyLessons.length === 0, label: t("checkLessonsFilled"), detail: t("emptyIn").replace("{names}", names(emptyLessons)), section: "course-outline" },
@@ -388,32 +543,6 @@ export default function CourseManagementPage() {
     );
   }
   const publishBlocked = checks.some((c) => c.required && !c.ok);
-
-  // --- Saves apply the change locally instead of reloading, so other unsaved edits stay put. ---
-  const saveCourse = (e: React.FormEvent) => {
-    e.preventDefault();
-    if (!course || !fields || !edits.course) return;
-    act("course", async () => {
-      const body = { title: fields.title, description: fields.description || "", level: fields.level || "beginner", language: fields.language };
-      await patch(base, body);
-      setCourse((c) => c && { ...c, ...body });
-      setCourses((list) => list.map((c) => (c.id === course.id ? { ...c, title: body.title } : c)));
-      setEdits((e) => ({ ...e, course: undefined }));
-    }, "saved");
-  };
-  const saveModule = (m: CourseModule) => act(`module:${m.id}`, async () => {
-    const title = moduleTitleOf(m);
-    await patch(`${base}/modules/${m.id}`, { title });
-    setCourse((c) => c && { ...c, modules: c.modules.map((x) => (x.id === m.id ? { ...x, title } : x)) });
-    clearModuleEdit(m.id);
-  }, "saved");
-  const saveLesson = (m: CourseModule, l: CourseLesson) => act(`lesson:${l.id}`, async () => {
-    const values = lessonOf(l);
-    await patch(`${base}/modules/${m.id}/lessons/${l.id}`, values);
-    setCourse((c) => c && { ...c, modules: c.modules.map((x) => (x.id === m.id
-      ? { ...x, lessons: x.lessons.map((y) => (y.id === l.id ? { ...y, ...values } : y)) } : x)) });
-    clearLessonEdit(l.id);
-  }, "saved");
 
   // --- Structural changes reload the course afterwards. ---
   const addModule = (e: React.FormEvent) => {
@@ -491,16 +620,13 @@ export default function CourseManagementPage() {
     await reloadCourse(id);
   }, "materialIndexed");
 
-  const saveQuiz = (e: React.FormEvent) => {
-    e.preventDefault();
-    act("quiz", async () => {
-      await put(`${base}/assessment`, {
-        ...quizDraft, questions: quizDraft.questions.map((q) => ({ ...q, points: Number(q.points) })),
-      });
-      setQuizDirty(false); setQuizSaved(true);
-    }, "assessmentSaved");
+  const changeQuiz = (fn: (d: QuizDraft) => QuizDraft) => {
+    const next = fn(quizRef.current);
+    quizRef.current = next;
+    setQuizDraft(next); setQuizDirty(true); autosave.touch();
   };
-  const changeQuiz = (fn: (d: QuizDraft) => QuizDraft) => { setQuizDraft(fn); setQuizDirty(true); };
+  /** Enter in a field saves straight away instead of submitting a form. */
+  const saveNow = (e: React.FormEvent) => { e.preventDefault(); autosave.flush(); };
   const updateQuizQuestion = (index: number, changes: Partial<QuizQuestionDraft>) =>
     changeQuiz((d) => ({ ...d, questions: d.questions.map((q, i) => (i === index ? { ...q, ...changes } : q)) }));
   const addOption = (index: number) => changeQuiz((d) => ({ ...d, questions: d.questions.map((q, i) => (i === index && q.options.length < MAX_OPTIONS
@@ -514,7 +640,6 @@ export default function CourseManagementPage() {
       : q.correct_answer === optionId ? options[0].id : q.correct_answer;
     return { ...q, options, correct_answer };
   }) }));
-  const quizIncomplete = quizDraft.questions.some(missingCorrect);
 
   // --- Labels ---
   const plural = (n: number, one: TranslationKey, many: TranslationKey) => (n === 1 ? t(one) : t(many).replace("{count}", String(n)));
@@ -530,8 +655,10 @@ export default function CourseManagementPage() {
 
   const sectionLabel: Record<SectionId, string> = {
     "course-details": t("courseDetails"), "course-outline": t("modules"),
-    "course-assessment": t("courseAssessment"), "course-materials": t("materials"),
+    "course-assessment": t("tabAssessment"), "course-materials": t("tabMaterials"),
   };
+
+  if (!isStaff) return <Card><p className="text-sm">{t("managerNotAuthorized")}</p></Card>;
 
   const statusNote = course && (course.status === "published" ? t("publishedReadOnly")
     : course.status === "archived" ? t("archivedHelp") : null);
@@ -674,8 +801,9 @@ export default function CourseManagementPage() {
               </div>
 
               {/* Section tabs */}
-              <nav aria-label={t("courseSections")} className="sticky top-14 z-10 -mx-1 overflow-x-auto bg-paper/85 px-1 py-2 backdrop-blur-md sm:top-16">
-                <ul className="flex min-w-max gap-1 rounded-xl bg-slate-200/50 p-1">
+              <nav aria-label={t("courseSections")} className="sticky top-14 z-10 -mx-1 flex items-center gap-2 bg-paper/85 px-1 py-2 backdrop-blur-md sm:top-16">
+                <div className="min-w-0 flex-1 overflow-x-auto">
+                <ul className="flex w-max gap-1 rounded-xl bg-slate-200/50 p-1">
                   {SECTIONS.map((s) => {
                     const current = activeSection === s;
                     return (
@@ -683,18 +811,20 @@ export default function CourseManagementPage() {
                         <a href={`#${s}`} aria-current={current ? "location" : undefined} onClick={() => setActiveSection(s)}
                           className={`relative inline-flex min-h-[36px] items-center gap-2 rounded-lg px-3 text-[13px] font-medium transition-[background-color,color,box-shadow] duration-150 ${current ? "bg-white text-slate-900 shadow-card" : "text-slate-600 hover:text-slate-900"}`}>
                           {sectionLabel[s]}
-                          {sectionDirty[s] && <span className="h-1.5 w-1.5 rounded-full bg-sun-500" title={t("unsavedChanges")}><span className="sr-only">{t("unsavedChanges")}</span></span>}
+                          {sectionAttention[s] && <span className="h-1.5 w-1.5 rounded-full bg-sun-500" title={t("notSavedYet")}><span className="sr-only">{t("notSavedYet")}</span></span>}
                         </a>
                       </li>
                     );
                   })}
                 </ul>
+                </div>
+                {editable && <SaveStatus saving={autosave.saving} problems={autosave.problems.length} errors={autosave.errors.length}
+                  savedAt={autosave.savedAt} onRetry={() => autosave.retry()} onFix={showFirstProblem} />}
               </nav>
 
               {/* Details */}
-              <form onSubmit={saveCourse}>
-                <Panel id="course-details" icon={<SettingsIcon size={18} />} title={t("courseDetails")} aside={edits.course && <DirtyBadge />}
-                  footer={editable && <Button loading={isBusy("course")} disabled={!edits.course}>{t("saveCourse")}</Button>}>
+              <form onSubmit={saveNow}>
+                <Panel id="course-details" icon={<SettingsIcon size={18} />} title={t("courseDetails")} aside={<SaveBadge state={autosave.state("course")} />}>
                   <div className="grid gap-4 sm:grid-cols-2">
                     <Field label={t("courseTitle")} className="sm:col-span-2"><Input required disabled={!editable} maxLength={160} value={fields.title} onChange={(e) => setCourseField({ title: e.target.value })} /></Field>
                     <Field label={t("courseDescription")} className="sm:col-span-2"><Textarea disabled={!editable} rows={3} maxLength={4000} value={fields.description || ""} onChange={(e) => setCourseField({ description: e.target.value })} /></Field>
@@ -705,6 +835,7 @@ export default function CourseManagementPage() {
                       <option value="en">{t("english")}</option><option value="sw">{t("kiswahili")}</option>
                     </Select></Field>
                   </div>
+                  {itemNote("course", "mt-3")}
                 </Panel>
               </form>
 
@@ -718,46 +849,46 @@ export default function CourseManagementPage() {
                     </div>
                   )}
                   {course.modules.map((module, mi) => {
-                    const moduleDirty = module.id in edits.modules;
                     return (
                       <section key={module.id} aria-label={moduleTitleOf(module)} className="rounded-xl border border-slate-200 bg-white">
                         <div className="flex flex-wrap items-center gap-2 p-2.5 sm:p-3">
                           <span className="flex h-9 w-9 shrink-0 items-center justify-center rounded-lg bg-ink font-display text-[15px] font-medium text-white" aria-hidden="true">{mi + 1}</span>
                           <Input aria-label={t("moduleName")} disabled={!editable} value={moduleTitleOf(module)} className="min-w-[10rem] flex-1 font-semibold"
-                            onChange={(e) => setEdits((x) => ({ ...x, modules: { ...x.modules, [module.id]: e.target.value } }))} />
+                            maxLength={160} onChange={(e) => edit((x) => ({ ...x, modules: { ...x.modules, [module.id]: { title: e.target.value } } }))} />
                           {editable && (
                             <div className="ml-auto flex items-center gap-1">
-                              <Button type="button" variant="outline" size="sm" disabled={!moduleDirty} loading={isBusy(`module:${module.id}`)} onClick={() => saveModule(module)}>{t("saveModule")}</Button>
+                              <SaveBadge state={autosave.state(`module:${module.id}`)} compact />
                               <ItemControls index={mi} count={course.modules.length} disabled={structureBusy} deleteLabel={t("deleteModule")}
                                 onMove={(d) => moveModule(mi, d)} onDelete={() => deleteModule(module)} />
                             </div>
                           )}
                         </div>
-                        {moduleDirty && <div className="-mt-1 px-3 pb-2"><DirtyBadge /></div>}
+                        {itemNote(`module:${module.id}`, "-mt-1 px-3 pb-2")}
 
                         {/* Lessons hang off a dotted route, like the learner's course page. */}
                         <ol className="relative ml-[1.85rem] mr-2.5 space-y-2 border-l-2 border-dotted border-slate-300 pb-3 pl-4 sm:ml-[2.1rem] sm:mr-3">
                           {module.lessons.length === 0 && <li className="py-1.5 text-sm text-slate-500">{t("noLessonsInModule")}</li>}
                           {module.lessons.map((lesson, li) => {
                             const values = lessonOf(lesson);
-                            const lessonDirty = lesson.id in edits.lessons;
+                            const lessonState = autosave.state(`lesson:${lesson.id}`);
+                            const lessonTint = lessonState === "error" ? "border-red-200 bg-red-50/30" : lessonState === "problem" ? "border-sun-200 bg-sun-50/40" : "";
                             const setLesson = (changes: { title?: string; content?: string }) =>
-                              setEdits((x) => ({ ...x, lessons: { ...x.lessons, [lesson.id]: { ...x.lessons[lesson.id], ...changes } } }));
+                              edit((x) => ({ ...x, lessons: { ...x.lessons, [lesson.id]: { ...x.lessons[lesson.id], ...changes } } }));
                             return (
                               <li key={lesson.id} className="relative">
-                                <span className={`absolute -left-[1.4rem] top-[1.05rem] h-2.5 w-2.5 rounded-full ring-2 ring-white ${lessonDirty ? "bg-sun-500" : "bg-brand-500"}`} aria-hidden="true" />
-                                <div className={`relative rounded-lg border transition-colors ${lessonDirty ? "border-sun-200 bg-sun-50/40" : "border-slate-200 bg-slate-50/60 hover:border-slate-300"}`}>
-                                  <details className="group" open={lessonDirty || undefined}>
+                                <span className={`absolute -left-[1.4rem] top-[1.05rem] h-2.5 w-2.5 rounded-full ring-2 ring-white ${lessonState === "error" ? "bg-red-500" : lessonState === "problem" ? "bg-sun-500" : "bg-brand-500"}`} aria-hidden="true" />
+                                <div className={`relative rounded-lg border transition-colors ${lessonTint || "border-slate-200 bg-slate-50/60 hover:border-slate-300"}`}>
+                                  <details className="group">
                                     <summary className={`flex min-h-[44px] cursor-pointer list-none items-center gap-2.5 rounded-lg py-2 pl-3 [&::-webkit-details-marker]:hidden ${editable ? "pr-[7.25rem]" : "pr-3"}`}>
                                       <ChevronDownIcon size={16} className="shrink-0 -rotate-90 text-slate-400 transition-transform duration-200 group-open:rotate-0" />
                                       <span className="shrink-0 text-xs font-medium tabular-nums text-slate-500" aria-hidden="true">{mi + 1}.{li + 1}</span>
                                       <span className="min-w-0 flex-1 truncate text-sm font-medium text-slate-900">{values.title || t("untitledLesson")}</span>
-                                      {lessonDirty && <DirtyBadge compact />}
+                                      <SaveBadge state={lessonState} compact />
                                     </summary>
                                     <div className="space-y-3 border-t border-slate-200/80 px-3 pb-3 pt-3">
-                                      <Field label={t("lessonName")}><Input disabled={!editable} value={values.title} onChange={(e) => setLesson({ title: e.target.value })} /></Field>
+                                      <Field label={t("lessonName")}><Input disabled={!editable} maxLength={200} value={values.title} onChange={(e) => setLesson({ title: e.target.value })} /></Field>
                                       <MarkdownEditor aria-label={t("lessonContent")} disabled={!editable} rows={8} maxLength={30000} value={values.content} onChange={(content) => setLesson({ content })} />
-                                      {editable && <div className="flex justify-end"><Button type="button" size="sm" disabled={!lessonDirty} loading={isBusy(`lesson:${lesson.id}`)} onClick={() => saveLesson(module, lesson)}>{t("saveLesson")}</Button></div>}
+                                      {itemNote(`lesson:${lesson.id}`)}
                                     </div>
                                   </details>
                                   {editable && <div className="absolute right-1 top-1">
@@ -800,11 +931,11 @@ export default function CourseManagementPage() {
               </Panel>
 
               {/* Assessment */}
-              <form onSubmit={saveQuiz}>
+              <form onSubmit={saveNow}>
                 <Panel id="course-assessment" icon={<ClipboardIcon size={18} />} title={t("courseAssessment")}
                   meta={`${plural(quizDraft.questions.length, "questionsOne", "questionsMany")} · ${t("totalPoints").replace("{points}", String(totalPoints))}`}
-                  aside={quizDirty && <DirtyBadge />}
-                  footer={editable && <Button loading={isBusy("quiz")} disabled={!quizDraft.title.trim() || quizIncomplete}>{t("saveAssessment")}</Button>}>
+                  aside={<SaveBadge state={autosave.state("quiz")} />}
+                  footer={(autosave.state("quiz") === "problem" || autosave.state("quiz") === "error") && itemNote("quiz", "mr-auto")}>
                   <div className="space-y-5">
                     <p className="text-sm leading-relaxed text-slate-600">{t("assessmentAuthoringHelp")}</p>
                     <div className="grid gap-4 sm:grid-cols-[minmax(0,1fr)_11rem]">

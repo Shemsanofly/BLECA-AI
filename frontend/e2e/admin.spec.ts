@@ -29,7 +29,7 @@ test("admins cannot remove their own admin role", async ({ page }) => {
   await expect(me.getByRole("button", { name: "Remove Administrator role" })).toHaveCount(0);
 });
 
-test("course editor: reorder, delete, and keep unsaved edits", async ({ page }) => {
+test("course editor: reorder, delete, and keep edits that are still saving", async ({ page }) => {
   await page.goto("/admin/courses");
   await page.getByRole("button", { name: /Data Basics/ }).click();
   const moduleTitles = page.getByLabel("Module title", { exact: true });
@@ -40,22 +40,66 @@ test("course editor: reorder, delete, and keep unsaved edits", async ({ page }) 
   await expect(page.getByText("Order saved")).toBeVisible();
   await expect(moduleTitles.first()).toHaveValue("Charts");
 
-  // Edit one lesson without saving, then delete another: the edit must survive the reload.
+  // Edit one lesson, then delete another straight away: the edit must survive the reload and still save.
   const spreadsheets = page.getByRole("region", { name: "Spreadsheets" });
   const firstLesson = spreadsheets.locator("details").first();
   await firstLesson.getByText("Cells and rows").click();
+  const saved = page.waitForRequest((r) => r.method() === "PATCH" && r.url().endsWith("/lessons/al1"));
   await firstLesson.getByLabel("Lesson title", { exact: true }).fill("Cells, rows and columns");
-  await expect(spreadsheets.getByText("Unsaved changes")).toBeVisible();
   await spreadsheets.getByRole("button", { name: "Delete lesson" }).nth(1).click();
   await confirmInApp(page);
   await expect(page.getByText("Lesson deleted")).toBeVisible();
   await expect(spreadsheets.getByText("Formulas")).toHaveCount(0);
   await expect(firstLesson.getByLabel("Lesson title", { exact: true })).toHaveValue("Cells, rows and columns");
+  expect((await saved).postDataJSON().title).toBe("Cells, rows and columns");
+  await expect(page.getByText("All changes saved")).toBeVisible();
+});
 
-  // Save it.
-  await firstLesson.getByRole("button", { name: "Save lesson" }).click();
-  await expect(page.getByText("Changes saved")).toBeVisible();
-  await expect(spreadsheets.getByText("Unsaved changes")).toHaveCount(0);
+test("course editor saves changes automatically, waits for fixes and retries failures", async ({ page }) => {
+  const dialogs: string[] = [];
+  page.on("dialog", (d) => dialogs.push(d.message()));
+  await page.goto("/admin/courses");
+  await page.getByRole("button", { name: /Data Basics/ }).click();
+  await expect(page.getByText("Changes save automatically")).toBeVisible();
+  const lesson = page.getByRole("region", { name: "Spreadsheets" }).locator("details").first();
+  await lesson.getByText("Cells and rows").click();
+  const title = lesson.getByLabel("Lesson title", { exact: true });
+  const patches: string[] = [];
+  page.on("request", (r) => { if (r.method() === "PATCH" && r.url().endsWith("/lessons/al1")) patches.push(r.postDataJSON().title); });
+
+  // An empty title can't be saved: nothing is sent, and the editor says why.
+  await title.fill("");
+  await expect(lesson.getByText("The lesson needs a title.")).toBeVisible();
+  await expect(page.getByRole("button", { name: "1 change can't be saved yet" })).toBeVisible();
+  await page.waitForTimeout(1500);
+  expect(patches).toEqual([]);
+
+  // Once fixed it saves by itself.
+  await title.fill("Cells");
+  await expect(page.getByText("All changes saved")).toBeVisible();
+  expect(patches).toEqual(["Cells"]);
+
+  // A failed save waits for "Try again" instead of retrying in a loop.
+  let fail = true;
+  await page.route("**/api/v1/admin/courses/ac1/modules/*/lessons/al1", (route) => {
+    if (route.request().method() !== "PATCH" || !fail) return route.fallback();
+    return route.fulfill({ status: 503, contentType: "application/json", headers: { "Access-Control-Allow-Origin": "*" }, body: JSON.stringify({ detail: "The server is busy." }) });
+  });
+  await title.fill("Cells and ranges");
+  await expect(lesson.getByText("The server is busy.")).toBeVisible();
+  await expect(page.getByRole("status").filter({ hasText: "Couldn't save" })).toBeAttached();
+  fail = false;
+  await page.getByRole("navigation", { name: "Course sections" }).getByRole("button", { name: /Try again/ }).click();
+  await expect(page.getByText("All changes saved")).toBeVisible();
+  expect(patches.at(-1)).toBe("Cells and ranges");
+
+  // Following a link straight after typing saves first, without asking.
+  const course = page.waitForRequest((r) => r.method() === "PATCH" && r.url().endsWith("/admin/courses/ac1"));
+  await page.getByLabel("Course title", { exact: true }).fill("Data Basics 101");
+  await page.getByRole("link", { name: "Analytics" }).click();
+  expect((await course).postDataJSON().title).toBe("Data Basics 101");
+  await expect(page).toHaveURL(/\/admin\/courses\/ac1\/analytics$/);
+  expect(dialogs).toEqual([]);
 });
 
 test("archive a course and restore it as a draft", async ({ page }) => {
@@ -66,10 +110,10 @@ test("archive a course and restore it as a draft", async ({ page }) => {
   await expect(page.getByText("Archived courses are hidden from learners.")).toBeVisible();
   await page.getByRole("button", { name: "Restore as draft" }).click();
   await expect(page.getByText("Course restored as a draft")).toBeVisible();
-  await expect(page.getByRole("button", { name: "Save course details" })).toBeVisible();
+  await expect(page.getByLabel("Course title", { exact: true })).toBeEnabled();
 });
 
-test("the publish checklist shows what's missing and publishing needs a quiz and saved edits", async ({ page }) => {
+test("the publish checklist shows what's missing and publishing needs a quiz and saved changes", async ({ page }) => {
   await page.goto("/admin/courses");
   await page.getByRole("button", { name: /Data Basics/ }).click();
   const checklist = page.getByRole("region", { name: "Ready to publish?" });
@@ -85,19 +129,19 @@ test("the publish checklist shows what's missing and publishing needs a quiz and
   const quiz = page.locator("#course-assessment");
   await quiz.getByLabel("Assessment title").fill("Spreadsheet check");
   await quiz.getByLabel("Question", { exact: true }).fill("Which symbol starts a formula?");
+  // Saved by itself once every field is filled in.
+  await expect(quiz.getByText("Question 1: fill in every answer option.")).toBeVisible();
   for (const [i, text] of ["=", "#", "+", "$"].entries()) await quiz.getByLabel(`Option ${i + 1}`, { exact: true }).fill(text);
-  await quiz.getByRole("button", { name: "Save assessment" }).click();
-  await expect(page.getByText("Assessment saved")).toBeVisible();
   await expect(item("The course assessment is saved")).toContainText("Done");
   await expect(publish).toBeEnabled();
 
-  // Unsaved edits would be lost on publishing, so they block it until saved.
-  await page.getByLabel("Course title", { exact: true }).fill("Data Basics 101");
-  await expect(item("All edits are saved")).toContainText("Not done yet");
+  // A change that can't be saved would be lost on publishing, so it blocks publishing until fixed.
+  await page.getByLabel("Course title", { exact: true }).fill("");
+  await expect(item("All changes are saved")).toContainText("Not done yet");
   await expect(publish).toBeDisabled();
   await expect(page.getByText("Finish the items needed to publish first.")).toBeVisible();
-  await page.getByRole("button", { name: "Save course details" }).click();
-  await expect(page.getByText("Changes saved")).toBeVisible();
+  await page.getByLabel("Course title", { exact: true }).fill("Data Basics 101");
+  await expect(item("All changes are saved")).toContainText("Done");
   await expect(publish).toBeEnabled();
 
   // Recommended items don't block, but the confirmation mentions them.
@@ -129,16 +173,15 @@ test("assessment questions can have between 2 and 12 options", async ({ page }) 
   // A multi-select question can't be saved without a correct answer.
   await quiz.getByLabel("Question 1", { exact: true }).selectOption("multi");
   await quiz.getByLabel("Mark correct answer").first().uncheck();
-  await expect(quiz.getByText("Mark at least one correct answer.")).toBeVisible();
-  await expect(quiz.getByRole("button", { name: "Save assessment" })).toBeDisabled();
+  await expect(quiz.getByText("Mark at least one correct answer.", { exact: true })).toBeVisible();
+  await expect(quiz.getByText("Question 1: mark at least one correct answer.")).toBeVisible();
+  const saved = page.waitForRequest((r) => r.url().endsWith("/admin/courses/ac1/assessment") && r.method() === "PUT"
+    && r.postDataJSON().questions[0].type === "multi");
   await quiz.getByLabel("Mark correct answer").first().check();
 
-  const saved = page.waitForRequest((r) => r.url().endsWith("/admin/courses/ac1/assessment") && r.method() === "PUT");
-  await quiz.getByRole("button", { name: "Save assessment" }).click();
   const body = (await saved).postDataJSON();
   expect(body.questions[0].options.map((o: { text: string }) => o.text)).toEqual(["=", "+", "$", "@"]);
   expect(body.questions[0].correct_answer).toEqual(["b"]);
-  await expect(page.getByText("Assessment saved")).toBeVisible();
   await expect(page.getByRole("region", { name: "Ready to publish?" }).getByRole("listitem")
     .filter({ hasText: "The course assessment is saved" })).toContainText("Done");
 });
@@ -150,8 +193,7 @@ test("preview a course as a learner, including the quiz, without saving anything
   await quiz.getByLabel("Assessment title").fill("Spreadsheet check");
   await quiz.getByLabel("Question", { exact: true }).fill("Which symbol starts a formula?");
   for (const [i, text] of ["=", "#", "+", "$"].entries()) await quiz.getByLabel(`Option ${i + 1}`, { exact: true }).fill(text);
-  await quiz.getByRole("button", { name: "Save assessment" }).click();
-  await expect(page.getByText("Assessment saved")).toBeVisible();
+  await expect(page.getByText("All changes saved")).toBeVisible();
 
   // The preview opens in a new tab, so the editor stays as it was.
   const [preview] = await Promise.all([context.waitForEvent("page"), page.getByRole("link", { name: /Preview as learner/ }).click()]);
