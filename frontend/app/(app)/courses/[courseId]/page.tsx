@@ -29,18 +29,21 @@ export default function CourseDetailPage() {
   const load = useCallback(async () => {
     try {
       setError("");
-      setCourse(await api<CourseDetail>(`/courses/${encodeURIComponent(params.courseId)}`));
+      const c = await api<CourseDetail>(`/courses/${encodeURIComponent(params.courseId)}`);
+      setCourse(c);
+      // Decided together with the course, so the page is first drawn with the module open
+      // (opening it a moment later would push everything below it down).
+      setOpenModules((cur) => {
+        if (cur) return cur;
+        const next = c.modules.find((m) => m.lessons.some((l) => !l.completed_at));
+        return new Set([(next || c.modules[0])?.id].filter(Boolean) as string[]);
+      });
     } catch (e: any) {
       setError(e.message || t("courseLoadError"));
     }
   }, [params.courseId, t]);
 
   useEffect(() => { load(); }, [load]);
-  useEffect(() => {
-    if (!course || openModules) return;
-    const next = course.modules.find((m) => m.lessons.some((l) => !l.completed_at));
-    setOpenModules(new Set([(next || course.modules[0])?.id].filter(Boolean) as string[]));
-  }, [course, openModules]);
   const setModuleOpen = (id: string, open: boolean) => setOpenModules((cur) => {
     const set = new Set(cur || []);
     if (open) set.add(id); else set.delete(id);

@@ -14,7 +14,11 @@ const byToken = (token) => Object.entries(USERS).find(([, u]) => u.token === tok
 
 let db;
 function reset() {
+  // People who signed up during a test are forgotten.
+  for (const [email, u] of Object.entries(USERS)) if (u.fresh) delete USERS[email];
   db = {
+    // The first-run state of whoever signs up: no profile, placement or roadmap yet.
+    fresh: { profile: null, placement: false, roadmap: false, enrolled: new Set() },
     courses: [
       { id: "c1", title: "Python for Beginners", description: "Programming fundamentals with Python.", level: "beginner", status: "published" },
       { id: "c2", title: "Web Development Basics", description: "Build your first website.", level: "beginner", status: "published" },
@@ -136,6 +140,11 @@ const server = http.createServer(async (req, res) => {
       return found ? send(200, session(found[0])) : send(400, { code: 400, error_code: "refresh_token_not_found", msg: "Invalid Refresh Token" });
     }
   }
+  if (path === "/auth/v1/signup") {
+    if (USERS[body.email]) return send(422, { code: 422, error_code: "user_already_exists", msg: "User already registered" });
+    USERS[body.email] = { id: "66666666-6666-4666-8666-666666666666", token: "new-token", name: body.data?.full_name || "", roles: ["learner"], fresh: true };
+    return send(200, session(body.email)); // email confirmation is off, so the new account is signed in
+  }
   if (path === "/auth/v1/user") {
     if (!account) return send(401, { code: 401, error_code: "bad_jwt", msg: "invalid JWT" });
     return send(200, authUser(account[0]));
@@ -157,6 +166,8 @@ const server = http.createServer(async (req, res) => {
   const isAdmin = user.roles.includes("admin");
   const p = path.slice("/api/v1".length);
   let m;
+  const fresh = user.fresh ? db.fresh : null;
+  const enrolled = fresh ? fresh.enrolled : db.enrolled;
 
   if (p === "/me" && req.method === "DELETE") {
     if (body.confirm !== "DELETE") return send(422, { detail: "Type DELETE to confirm." });
@@ -169,6 +180,22 @@ const server = http.createServer(async (req, res) => {
     return res.end(JSON.stringify({ profile: { id: user.id, full_name: user.name, email }, roles: user.roles, enrollments: [...db.enrolled] }));
   }
   if (p === "/me") return send(200, { id: user.id, email, roles: user.roles, full_name: user.name, preferred_language: "en" });
+  if (p === "/learner/profile" && req.method === "PUT") { if (fresh) fresh.profile = body; return send(200, body); }
+  if (p === "/learner/profile" && fresh) {
+    const courses = [...enrolled].map((id) => ({ id, title: db.courses.find((c) => c.id === id).title, status: "active", lesson_count: 1, completed_lessons: 0 }));
+    return send(200, { profile: fresh.profile, assessment_done: fresh.placement, has_roadmap: fresh.roadmap, courses });
+  }
+  if (p === "/ai/profile-analysis") return send(200, { summary: "You are new to programming and keen on the web.", suggested_level: "beginner", recommended_track: "Web development", focus_skills: ["HTML", "Python"] });
+  if (p === "/assessments/placement/start") return send(200, { attempt_id: "pl1", title: "Placement assessment", questions: [
+    { id: "p1", type: "mcq", prompt: "What does HTML stand for?", points: 1, options: [{ id: "a", text: "HyperText Markup Language" }, { id: "b", text: "High Tech Modern Language" }] },
+    { id: "p2", type: "short", prompt: "Explain what a loop does.", points: 3 }] });
+  if (p === "/assessments/attempts/pl1/submit") {
+    if (fresh) fresh.placement = true;
+    return send(200, { score: 25, passed: null, course_completed: false, pass_mark: null, feedback: "A good start with the web.",
+      skills: [{ skill: "Web", level: 3, percent: 100 }, { skill: "Python", level: 1, percent: 0 }], strengths: ["Web"], gaps: ["Python"], short_answers_pending: true });
+  }
+  if (p === "/ai/roadmap") { if (fresh) fresh.roadmap = true; return send(200, { ok: true }); }
+  if (p === "/roadmap/current" && fresh && !fresh.roadmap) return send(200, { roadmap: null });
   if (p === "/learner/profile") {
     const courses = [...db.enrolled].map((id) => {
       const c = learnerCourse(id); const lessons = c.modules.flatMap((x) => x.lessons);
@@ -177,10 +204,10 @@ const server = http.createServer(async (req, res) => {
     return send(200, { profile: { interests: ["web"], goals: "Get a job" }, assessment_done: true, has_roadmap: true, courses });
   }
   if (p === "/courses" && req.method === "GET")
-    return send(200, db.courses.filter((c) => c.status === "published").map((c) => ({ ...c, enrolled: db.enrolled.has(c.id) })));
-  if ((m = p.match(/^\/courses\/(\w+)\/enroll$/))) { db.enrolled.add(m[1]); return send(200, { ok: true }); }
+    return send(200, db.courses.filter((c) => c.status === "published").map((c) => ({ ...c, enrolled: enrolled.has(c.id) })));
+  if ((m = p.match(/^\/courses\/(\w+)\/enroll$/))) { enrolled.add(m[1]); return send(200, { ok: true }); }
   if ((m = p.match(/^\/courses\/(\w+)\/lessons\/(\w+)\/complete$/))) { db.completed.add(m[2]); return send(200, { ok: true }); }
-  if ((m = p.match(/^\/courses\/(\w+)$/))) return db.enrolled.has(m[1]) ? send(200, learnerCourse(m[1])) : send(403, { detail: "Enrol in this course first." });
+  if ((m = p.match(/^\/courses\/(\w+)$/))) return enrolled.has(m[1]) ? send(200, learnerCourse(m[1])) : send(403, { detail: "Enrol in this course first." });
   if (p === "/roadmap/current") return send(200, { roadmap: { id: "r1", version: 1, rationale: "Start with Python, then build websites.", roadmap_items: db.courses.map((c, i) => ({ position: i + 1, reason: "Builds your foundation.", status: "pending", courses: { id: c.id, title: c.title, level: c.level } })) } });
   if (p === "/assessments/courses/c1/start") return send(200, { attempt_id: "att1", title: "Python basics quiz", questions: [
     { id: "q1", type: "mcq", prompt: "Which line creates a variable?", points: 1, options: [{ id: "a", text: "age = 21" }, { id: "b", text: "int age;" }] }] });

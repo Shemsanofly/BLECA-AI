@@ -14,8 +14,11 @@ export default defineConfig({
   reporter: process.env.CI ? [["list"], ["html", { open: "never" }]] : "list",
   use: { baseURL: `http://localhost:${APP_PORT}`, trace: "off" },
   projects: [
-    { name: "desktop", use: { ...devices["Desktop Chrome"] } },
+    { name: "desktop", use: { ...devices["Desktop Chrome"] }, testIgnore: /lighthouse\.spec\.ts/ },
     { name: "mobile", use: { ...devices["Pixel 7"] }, testMatch: /(learner|a11y)\.spec\.ts/ },
+    // Performance budgets (npm run test:perf). Lighthouse sets its own phone and network conditions.
+    // One retry: a busy machine can slow a single run, but a real regression fails twice.
+    { name: "lighthouse", testMatch: /lighthouse\.spec\.ts/, retries: 1 },
   ],
   webServer: [
     { command: "node e2e/mock-server.mjs", port: MOCK_PORT, reuseExistingServer: !process.env.CI },

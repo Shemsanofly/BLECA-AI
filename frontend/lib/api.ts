@@ -1,24 +1,25 @@
 import { sb } from "./supabase";
+import { API, ApiError, TIMEOUT_MS, errorFrom, request } from "./http";
 
-export async function api<T>(path: string, init: RequestInit = {}): Promise<T> {
+export { ApiError };
+
+async function authHeaders(): Promise<Record<string, string>> {
   const { data } = await sb().auth.getSession();
   const token = data.session?.access_token;
-  const res = await fetch(`${process.env.NEXT_PUBLIC_API_URL}/api/v1${path}`, {
+  return token ? { Authorization: `Bearer ${token}` } : {};
+}
+
+export async function api<T>(path: string, init: RequestInit = {}): Promise<T> {
+  const upload = init.body instanceof FormData;
+  const res = await request(`${API}${path}`, {
     ...init,
     headers: {
-      ...(init.body instanceof FormData ? {} : { "Content-Type": "application/json" }),
-      ...(token ? { Authorization: `Bearer ${token}` } : {}),
+      ...(upload ? {} : { "Content-Type": "application/json" }),
+      ...(await authHeaders()),
       ...(init.headers || {}),
     },
-  });
-  if (!res.ok) {
-    let msg = res.statusText;
-    try {
-      const j = await res.json();
-      msg = typeof j.detail === "string" ? j.detail : JSON.stringify(j.detail);
-    } catch {}
-    throw new Error(msg);
-  }
+  }, upload ? null : TIMEOUT_MS); // a large PDF on a slow connection can take longer than any limit
+  if (!res.ok) throw await errorFrom(res);
   // 204 No Content (e.g. deletes) has no body to parse.
   if (res.status === 204 || res.headers.get("content-length") === "0") return undefined as T;
   return res.json() as Promise<T>;
@@ -41,20 +42,15 @@ export class StreamUnavailableError extends Error {}
  * Aborting `signal` stops reading and closes the connection, which stops the server too.
  */
 export async function postStream(path: string, body: unknown, onEvent: (event: string, data: any) => void, signal?: AbortSignal): Promise<void> {
-  const { data } = await sb().auth.getSession();
-  const token = data.session?.access_token;
-  const res = await fetch(`${process.env.NEXT_PUBLIC_API_URL}/api/v1${path}`, {
+  // No time limit: the answer arrives bit by bit, and the learner can stop it.
+  const res = await request(`${API}${path}`, {
     method: "POST",
-    headers: { "Content-Type": "application/json", Accept: "text/event-stream", ...(token ? { Authorization: `Bearer ${token}` } : {}) },
+    headers: { "Content-Type": "application/json", Accept: "text/event-stream", ...(await authHeaders()) },
     body: JSON.stringify(body),
     signal,
-  });
+  }, null);
   if (res.status === 404 || res.status === 405) throw new StreamUnavailableError(res.statusText);
-  if (!res.ok) {
-    let msg = res.statusText;
-    try { const j = await res.json(); msg = typeof j.detail === "string" ? j.detail : JSON.stringify(j.detail); } catch {}
-    throw new Error(msg);
-  }
+  if (!res.ok) throw await errorFrom(res);
   if (!res.body || !(res.headers.get("content-type") || "").includes("text/event-stream")) throw new StreamUnavailableError("Not a stream");
   const reader = res.body.pipeThrough(new TextDecoderStream()).getReader();
   let buffer = "";
@@ -83,16 +79,8 @@ export async function postStream(path: string, body: unknown, onEvent: (event: s
 
 /** Download a signed-in file (e.g. the data export) and save it with the server's file name. */
 export async function downloadFile(path: string, fallbackName: string): Promise<void> {
-  const { data } = await sb().auth.getSession();
-  const token = data.session?.access_token;
-  const res = await fetch(`${process.env.NEXT_PUBLIC_API_URL}/api/v1${path}`, {
-    headers: token ? { Authorization: `Bearer ${token}` } : {},
-  });
-  if (!res.ok) {
-    let msg = res.statusText;
-    try { const j = await res.json(); if (typeof j.detail === "string") msg = j.detail; } catch {}
-    throw new Error(msg);
-  }
+  const res = await request(`${API}${path}`, { headers: await authHeaders() }, TIMEOUT_MS);
+  if (!res.ok) throw await errorFrom(res);
   const name = /filename="([^"]+)"/.exec(res.headers.get("content-disposition") || "")?.[1] || fallbackName;
   const url = URL.createObjectURL(await res.blob());
   const a = Object.assign(document.createElement("a"), { href: url, download: name });

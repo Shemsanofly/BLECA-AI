@@ -64,8 +64,13 @@ jobs:
       - run: npm run lint
       - run: npm run typecheck
       - run: npx playwright install --with-deps chromium
-      # Builds the app and runs it against e2e/mock-server.mjs; no secrets needed.
-      - run: npm run test:e2e
+      # Builds the app once and runs it against e2e/mock-server.mjs; no secrets needed.
+      # The lighthouse project checks load speed and layout stability on key pages,
+      # as a mid-range phone on slow 4G (see e2e/lighthouse.spec.ts).
+      - name: End-to-end tests and Lighthouse budgets
+        run: npx playwright test --project=desktop --project=mobile --project=lighthouse
+      - name: JavaScript size budget for each page
+        run: npm run check:bundle
       - uses: actions/upload-artifact@v4
         if: failure()
         with:

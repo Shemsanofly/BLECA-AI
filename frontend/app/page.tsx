@@ -102,7 +102,8 @@ function Hero() {
     <section className="relative">
       <div className="bg-grain pointer-events-none absolute inset-0 [mask-image:linear-gradient(to_bottom,black,transparent_85%)]" aria-hidden="true" />
       <div className="relative mx-auto grid max-w-6xl items-center gap-12 px-4 pb-16 pt-10 sm:px-6 sm:pt-16 lg:grid-cols-[1.05fr_1fr] lg:gap-10 lg:pb-24 lg:pt-20">
-        <div className="animate-fade-in">
+        {/* No entrance animation on the headline: it is the largest text, so it should show the moment the page arrives. */}
+        <div>
           <p className="eyebrow mb-5 inline-flex items-center gap-2 rounded-full border border-slate-200 bg-white/70 px-3 py-1.5 !text-slate-600">
             <span className="h-1.5 w-1.5 rounded-full bg-sun-500" aria-hidden="true" />{t("heroEyebrow")}
           </p>

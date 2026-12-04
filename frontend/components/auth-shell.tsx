@@ -17,7 +17,8 @@ export function AuthShell({ title, subtitle, children, footer, aside = true }: {
           <LanguageToggle />
         </header>
         <main id="main" className="mx-auto flex w-full max-w-[400px] flex-1 flex-col justify-center px-5 pb-16 pt-4">
-          <div className="animate-fade-in">
+          {/* Shown at once, without an entrance animation, so the title appears as soon as the page does. */}
+          <div>
             <h1 className="font-display text-[32px] font-medium leading-tight text-ink">{title}</h1>
             <p className="mt-2 text-[15px] leading-relaxed text-slate-600">{subtitle ?? t("tagline")}</p>
             <div className="mt-8">{children}</div>

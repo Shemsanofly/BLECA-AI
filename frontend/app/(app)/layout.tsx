@@ -27,6 +27,8 @@ export default function AppLayout({ children }: { children: React.ReactNode }) {
   const [err, setErr] = useState("");
   const [retrying, setRetrying] = useState(false);
   const [menuOpen, setMenuOpen] = useState(false);
+  // A sleeping server can take most of a minute to answer the first request; say so.
+  const [slow, setSlow] = useState(false);
   const section = ([
     ["/dashboard", t("home")], ["/courses", t("courses")], ["/roadmap", t("roadmap")], ["/tutor", t("tutor")],
     ["/onboarding", t("stepProfile")], ["/assessment", t("stepAssessment")], ["/mentor", t("myMentees")],
@@ -50,6 +52,11 @@ export default function AppLayout({ children }: { children: React.ReactNode }) {
   // Load once on mount; load() itself changes when the language does.
   useEffect(() => { load(); }, []); // eslint-disable-line react-hooks/exhaustive-deps
   useEffect(() => { setMenuOpen(false); }, [path]);
+  useEffect(() => {
+    if (me || err) return setSlow(false);
+    const timer = setTimeout(() => setSlow(true), 5000);
+    return () => clearTimeout(timer);
+  }, [me, err]);
 
   if (err) return (
     <main className="mx-auto flex min-h-screen max-w-md flex-col items-center justify-center gap-4 p-6 text-center">
@@ -69,7 +76,10 @@ export default function AppLayout({ children }: { children: React.ReactNode }) {
         <div className="mt-8 space-y-2">{[0, 1, 2, 3].map((i) => <Skeleton key={i} className="h-9" />)}</div>
       </div>
       <div className="flex h-16 items-center justify-between border-b border-slate-200/80 px-4 lg:hidden"><Logo /><Skeleton className="h-8 w-8 rounded-full" /></div>
-      <div className="mx-auto max-w-[1100px] px-4 py-8 sm:px-6 lg:px-10"><PageSkeleton /></div>
+      <div className="mx-auto max-w-[1100px] px-4 py-8 sm:px-6 lg:px-10">
+        {slow && <p role="status" className="mb-6 rounded-xl border border-slate-200 bg-white px-4 py-3 text-sm text-slate-700 shadow-card">{t("serverStarting")}</p>}
+        <PageSkeleton />
+      </div>
     </div>
   );
 

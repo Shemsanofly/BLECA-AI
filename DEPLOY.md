@@ -174,6 +174,17 @@ visited pages so repeat visits are fast, and shows an offline page when there is
 connection. It never caches API responses, so no personal data is stored on shared
 devices. Change `VERSION` in `sw.js` if you change its caching rules.
 
+**Slow and unreliable connections.** The frontend waits up to 60 seconds for the API,
+long enough for a sleeping free-tier server to start, and after 5 seconds on the first
+load it tells the person the server may be waking up. Reads (GET) are retried twice
+when the connection drops or the API answers 502, 503 or 504; writes are never retried
+automatically, since the first attempt may already have been saved. Failures show a
+plain message ("You're offline…", "Couldn't reach the server…") instead of a browser error.
+
+**Page weight.** Only the Supabase sign-in client is sent to browsers (not the database,
+storage or realtime clients), Swahili strings download only when someone picks Swahili,
+and the Markdown parser loads only on pages that show lessons or tutor answers.
+
 `frontend/e2e/a11y.spec.ts` runs axe accessibility checks (WCAG 2.1 A and AA) on every
 main page, on desktop and phone sizes. Automated checks catch only part of the
 picture: also test with a keyboard and a screen reader before a pilot.
@@ -228,6 +239,7 @@ before pushing:
 ```bash
 cd backend && python -m pytest -q
 cd frontend && npm run lint && npm run typecheck && npm run test:e2e
+cd frontend && npm run test:perf && npm run check:bundle
 ```
 
 Backend tests include PostgreSQL integration tests (`backend/tests/integration`) that
@@ -241,3 +253,15 @@ runs them against PostgreSQL 16; without the variable they are skipped.
 `frontend/e2e/mock-server.mjs`, a local stand-in for Supabase Auth and the API, so
 it needs no real services or secrets. Install the browser once with
 `npx playwright install chromium`.
+
+Two performance budgets also run in CI:
+
+- `npm run test:perf` runs Lighthouse on the landing, log-in, certificate check,
+  dashboard, course and tutor pages, as a mid-range phone on slow 4G. Each page needs a
+  performance score of at least 90, its largest content shown within 2.5 s, at most
+  300 ms of blocked main thread, and a layout shift under 0.1. Each test attaches
+  Lighthouse's full report to the Playwright report, which CI uploads when a check fails.
+- `npm run check:bundle` (after a build) fails if a page's first-load JavaScript, gzipped,
+  grows past its budget in `frontend/scripts/check-bundle-size.mjs`: 135 kB for public
+  pages, 160 kB for sign-in pages, 170 kB for signed-in pages and 180 kB for the course
+  editor. Raise a budget only on purpose.
