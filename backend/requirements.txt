@@ -1,4 +1,7 @@
 fastapi>=0.115
+# opentelemetry-api 1.46.0 changed get_logger(), which breaks every request through FastAPI's
+# built-in telemetry (TypeError in fastapi/telemetry/_asgi.py). Lift this once FastAPI supports it.
+opentelemetry-api<1.46
 uvicorn[standard]>=0.30
 pydantic-settings>=2.4
 SQLAlchemy>=2.0
