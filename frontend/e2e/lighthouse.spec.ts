@@ -1,7 +1,7 @@
 import fs from "node:fs";
 import os from "node:os";
 import path from "node:path";
-import { chromium, expect, test, type BrowserContext } from "@playwright/test";
+import { chromium, expect, test, type BrowserContext, type Page } from "@playwright/test";
 
 /**
  * Lighthouse performance budgets for the pages most people see, measured as a mid-range
@@ -10,6 +10,11 @@ import { chromium, expect, test, type BrowserContext } from "@playwright/test";
  *
  * Lighthouse drives its own tab over the DevTools protocol, so this launches Chromium
  * with a debugging port and signs in first; Lighthouse is told to keep the cookies.
+ *
+ * Nothing else may be running in the browser while Lighthouse measures, or that work is
+ * counted against the page (as blocking time). So the offline service worker is installed
+ * before the first measurement, and signing in waits for the dashboard to finish loading
+ * and the tab to close before Lighthouse starts.
  */
 const PORT = 9333;
 const BASE = "http://localhost:3100";
@@ -35,12 +40,50 @@ test.setTimeout(120_000);
 
 let context: BrowserContext;
 let profile: string;
+let signedIn = false;
+
+/** Wait until the page has nothing left to do: no requests, service worker installed, main thread idle. */
+async function settle(page: Page) {
+  await page.waitForLoadState("networkidle");
+  await page.evaluate(async () => {
+    const installed = "serviceWorker" in navigator ? navigator.serviceWorker.ready : Promise.resolve();
+    await Promise.race([installed, new Promise((r) => setTimeout(r, 15_000))]); // ready waits for the precache
+    await new Promise((r) => requestIdleCallback(r, { timeout: 5_000 }));
+  });
+}
+
+/** Close a helper tab and give the browser a moment to wind it down. */
+async function closeQuietly(page: Page) {
+  await page.close();
+  await new Promise((r) => setTimeout(r, 500));
+}
 
 test.beforeAll(async ({ request }) => {
   await request.post("http://localhost:54321/__reset");
   profile = fs.mkdtempSync(path.join(os.tmpdir(), "bleca-lighthouse-"));
   context = await chromium.launchPersistentContext(profile, { args: [`--remote-debugging-port=${PORT}`] });
+  // Install the service worker (it downloads the offline page and its scripts) before any measurement.
+  const page = await context.newPage();
+  await page.goto(`${BASE}/offline`);
+  await settle(page);
+  await closeQuietly(page);
+  signedIn = false;
 });
+
+/** Sign in once, after the public pages (signed-in visitors are redirected away from them). */
+async function signIn() {
+  if (signedIn) return;
+  const page = await context.newPage();
+  await page.goto(`${BASE}/login`);
+  await page.getByLabel("Email").fill("learner@example.org");
+  await page.getByLabel("Password", { exact: true }).fill("password123");
+  await page.getByRole("button", { name: "Log in" }).click();
+  await page.waitForURL(/\/dashboard$/);
+  await expect(page.getByRole("heading", { name: /Amina/ })).toBeVisible();
+  await settle(page);
+  await closeQuietly(page);
+  signedIn = true;
+}
 
 test.afterAll(async () => {
   await context?.close();
@@ -49,17 +92,7 @@ test.afterAll(async () => {
 
 for (const target of PAGES) {
   test(`${target.name} meets its performance budget`, async ({}, testInfo) => {
-    if (target.signedIn) {
-      const page = await context.newPage();
-      await page.goto(`${BASE}/login`);
-      if (!page.url().includes("/dashboard")) {
-        await page.getByLabel("Email").fill("learner@example.org");
-        await page.getByLabel("Password", { exact: true }).fill("password123");
-        await page.getByRole("button", { name: "Log in" }).click();
-        await page.waitForURL(/\/dashboard$/);
-      }
-      await page.close();
-    }
+    if (target.signedIn) await signIn();
     const { default: lighthouse } = await import("lighthouse");
     const result = await lighthouse(`${BASE}${target.path}`, {
       port: PORT,
