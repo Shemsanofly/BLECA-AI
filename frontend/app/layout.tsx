@@ -20,7 +20,7 @@ const display = localFont({
 
 export const metadata: Metadata = {
   // No title here: each page renders its own <title> (see lib/use-title.tsx).
-  description: "Personal learning roadmaps, practical courses, mentors and an AI tutor that answers from your course materials, in English or Kiswahili.",
+  description: "Personal learning roadmaps, practical courses, mentors and an AI tutor that answers from your course materials and shows its evidence, in English or Kiswahili.",
   applicationName: "BLECA AI",
   icons: { icon: "/icons/icon.svg", apple: "/icons/apple-touch-icon.png" },
   appleWebApp: { capable: true, title: "BLECA", statusBarStyle: "default" },
