@@ -96,3 +96,14 @@ def test_build_evidence_when_nothing_is_relevant_or_indexed():
                         grounded=False)
     assert ev["verdict"] == "below_threshold"
     assert build_evidence([], threshold=0.45, cited_ids=[], described={}, grounded=False)["verdict"] == "no_materials"
+
+
+def test_repeats_reference_catches_quoted_model_answers_only():
+    from app.services.pure import repeats_reference
+    ref = "A list is an ordered, changeable collection written with square brackets."
+    assert repeats_reference("Well done! The answer: a list is an ordered, changeable collection.", [ref])
+    assert repeats_reference("A LIST IS AN ORDERED,   changeable collection", [ref])  # case and spacing
+    assert not repeats_reference("Good try. Think about order and whether items can change.", [ref])
+    assert repeats_reference("use print(len(items))", ["print(len(items))"])  # whole short code answer
+    assert not repeats_reference("True, well reasoned", ["True"])  # too short to judge
+    assert not repeats_reference("", [ref]) and not repeats_reference("anything", [])

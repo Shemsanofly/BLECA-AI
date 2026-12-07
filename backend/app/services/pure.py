@@ -225,3 +225,27 @@ def skill_levels(skills: dict[str, dict]) -> list[dict]:
         pct = round(100 * s["got"] / s["tot"], 1) if s["tot"] else 0.0
         out.append({"skill_id": skill_id, "skill": s["skill"], "percent": pct, "level": level_from_pct(pct)})
     return sorted(out, key=lambda r: r["percent"])
+
+
+def _words(text: str) -> list[str]:
+    import re
+    return re.findall(r"\w+|[^\w\s]", (text or "").lower())
+
+
+def repeats_reference(text: str, references: list[str], run: int = 6) -> bool:
+    """True if `text` repeats a reference answer: `run` consecutive tokens of one, or the
+    whole of a shorter one. Used to keep model answers out of feedback learners see, even
+    if a learner's answer talks the grader into quoting them."""
+    said = _words(text)
+    if not said:
+        return False
+    joined = " " + " ".join(said) + " "
+    for reference in references:
+        ref = _words(reference)
+        if len(ref) < 3:
+            continue  # too short to tell copying from coincidence ("True", "len(x)")
+        n = min(run, len(ref))
+        for i in range(len(ref) - n + 1):
+            if " " + " ".join(ref[i:i + n]) + " " in joined:
+                return True
+    return False
