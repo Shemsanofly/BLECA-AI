@@ -180,3 +180,27 @@ test("stop a tutor answer part-way", async ({ page }) => {
   await page.keyboard.press("Escape");
   await expect(page.getByText("Stopped. This answer wasn't saved.")).toHaveCount(2);
 });
+
+test("an answer a learner rates not helpful reaches the staff review queue", async ({ page }) => {
+  await page.goto("/tutor");
+  const box = page.getByLabel("Ask a question…");
+  await box.fill("What is a list?");
+  await box.press("Enter");
+  await expect(page.getByText("From course materials")).toBeVisible();
+  await page.getByRole("button", { name: "Not helpful" }).click();
+  await page.getByLabel("What was wrong with this answer? (optional)").fill("I wanted an example with numbers.");
+  await page.getByRole("button", { name: "Send", exact: true }).click();
+  await expect(page.getByText("Thanks for your feedback.")).toBeVisible();
+
+  // Staff see it first in "Not helpful", with the learner's note but not their name.
+  await page.context().clearCookies();
+  await page.evaluate(() => localStorage.clear());
+  await logIn(page, "admin");
+  await expect(page).toHaveURL(/\/dashboard$/);
+  await page.goto("/admin/tutor-answers");
+  const first = page.getByRole("region", { name: "Answers to check" }).getByRole("article").first();
+  await expect(first).toContainText("What is a list?");
+  await expect(first).toContainText("I wanted an example with numbers.");
+  await expect(first).not.toContainText("Amina");
+  await expect(page.getByText("9 of 13 ratings")).toBeVisible();
+});
