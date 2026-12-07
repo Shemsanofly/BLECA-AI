@@ -41,6 +41,7 @@ async def generate_structured(
             response_mime_type="application/json",
             response_schema=schema,
             temperature=temperature,
+            max_output_tokens=_s.ai_max_output_tokens,
         ),
     )
     um = resp.usage_metadata
@@ -61,7 +62,8 @@ async def stream_text(
     stream = await client.aio.models.generate_content_stream(
         model=_s.gemini_model,
         contents=prompt,
-        config=types.GenerateContentConfig(system_instruction=system, temperature=temperature),
+        config=types.GenerateContentConfig(system_instruction=system, temperature=temperature,
+                                           max_output_tokens=_s.ai_max_output_tokens),
     )
     last_usage = None
     async for chunk in stream:

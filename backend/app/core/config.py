@@ -17,6 +17,9 @@ class Settings(BaseSettings):
     materials_bucket: str = "course-materials"
     ai_rate_limit_per_hour: int = 60
     ai_timeout_seconds: int = 45
+    # Upper bound on each model reply, so one request cannot run up an unbounded bill.
+    # On Gemini 2.5 models "thinking" tokens count towards it, so keep it generous.
+    ai_max_output_tokens: int = 8192
     tutor_min_similarity: float = 0.45
 
     # Email notifications (optional). Without SMTP_HOST, notifications are in-app only.
