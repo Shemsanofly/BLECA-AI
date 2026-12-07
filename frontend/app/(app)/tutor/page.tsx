@@ -9,6 +9,7 @@ import { ArrowRightIcon, BookIcon, ChatIcon, CheckIcon, ChevronDownIcon, Clipboa
 import { Markdown } from "@/components/markdown-lazy";
 import { Badge, Button, ErrorText, Select, Skeleton, Spinner, Textarea } from "@/components/ui";
 import { useConfirm } from "@/components/confirm";
+import { DEMO, DEMO_TUTOR_QUESTIONS } from "@/lib/demo";
 
 interface Msg {
   role: "user" | "assistant"; text: string; grounded?: boolean; exercise?: string | null; sources?: TutorSource[];
@@ -335,7 +336,8 @@ function Tutor() {
   }
 
   const dateFmt = new Intl.DateTimeFormat(lang === "sw" ? "sw" : "en", { day: "numeric", month: "short" });
-  const suggestions = [t("tutorSuggest1"), t("tutorSuggest2"), t("tutorSuggest3")];
+  // In the offline demo, suggest the questions that have scripted replies.
+  const suggestions = DEMO ? DEMO_TUTOR_QUESTIONS : [t("tutorSuggest1"), t("tutorSuggest2"), t("tutorSuggest3")];
   const scopeHasCourse = !courseId || courses.some((c) => c.id === courseId);
 
   const historyList = (

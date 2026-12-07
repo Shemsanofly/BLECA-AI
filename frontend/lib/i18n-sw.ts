@@ -419,5 +419,6 @@ const sw: Dictionary = {
   themeLight: "Mwanga",
   themeDark: "Giza",
   howChecked: "Jinsi jibu hili lilivyothibitishwa",
+  demoAccounts: "Ingia kwa akaunti ya mfano",
 };
 export default sw;

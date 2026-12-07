@@ -150,7 +150,7 @@ export default function AppLayout({ children }: { children: React.ReactNode }) {
       {pageTitle}
       <div className="min-h-screen lg:pl-64">
         {/* Sidebar (wide screens) */}
-        <aside className="fixed inset-y-0 left-0 z-30 hidden w-64 flex-col border-r border-slate-200 bg-white print:hidden lg:flex">
+        <aside className="fixed bottom-0 left-0 top-[var(--demo-banner,0px)] z-30 hidden w-64 flex-col border-r border-slate-200 bg-white print:hidden lg:flex">
           <div className="flex h-16 items-center px-5"><Link href="/dashboard" aria-label="BLECA AI" className="rounded-lg"><Logo /></Link></div>
           <nav aria-label={t("menu")} className="flex-1 space-y-6 overflow-y-auto px-4 py-4">{navGroups()}</nav>
           <div className="border-t border-slate-200 p-3">
@@ -172,7 +172,7 @@ export default function AppLayout({ children }: { children: React.ReactNode }) {
         </aside>
 
         {/* Top bar */}
-        <header className="sticky top-0 z-20 border-b border-slate-200/80 bg-paper/85 backdrop-blur-md print:hidden">
+        <header className="sticky top-[var(--demo-banner,0px)] z-20 border-b border-slate-200/80 bg-paper/85 backdrop-blur-md print:hidden">
           <div className="mx-auto flex h-14 max-w-[1100px] items-center justify-between gap-3 px-4 sm:h-16 sm:px-6 lg:px-10">
             <Link href="/dashboard" aria-label="BLECA AI" className="rounded-lg lg:hidden"><Logo compact /></Link>
             <p className="hidden text-sm font-medium text-slate-500 lg:block">{section ? section[1] : ""}</p>

@@ -4,6 +4,7 @@ import localFont from "next/font/local";
 import { I18nProvider } from "@/lib/i18n";
 import { Connection } from "@/components/connection";
 import { ConfirmProvider } from "@/components/confirm";
+import { DemoBanner } from "@/components/demo-banner";
 import { themeScript } from "@/lib/theme";
 
 // Self-hosted (Latin subset, SIL Open Font License) so builds and first paint never depend
@@ -34,7 +35,7 @@ export default function RootLayout({ children }: { children: React.ReactNode }) 
     // The theme script adds "dark" to <html> before React loads, so its class can differ.
     <html lang="en" className={`${sans.variable} ${display.variable}`} suppressHydrationWarning>
       <head><script dangerouslySetInnerHTML={{ __html: themeScript }} /></head>
-      <body><I18nProvider><ConfirmProvider><Connection />{children}</ConfirmProvider></I18nProvider></body>
+      <body><I18nProvider><ConfirmProvider><DemoBanner /><Connection />{children}</ConfirmProvider></I18nProvider></body>
     </html>
   );
 }

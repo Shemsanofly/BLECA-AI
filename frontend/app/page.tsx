@@ -59,7 +59,7 @@ function SiteHeader() {
   const links = [["#how", t("navHow")], ["#tutor", t("tutor")], ["#who", t("navWho")]] as const;
 
   return (
-    <header className={`sticky top-0 z-40 transition-[background-color,border-color,box-shadow] duration-300 ${scrolled || open ? "border-b border-slate-200/80 bg-paper/90 backdrop-blur-md" : "border-b border-transparent"}`}>
+    <header className={`sticky top-[var(--demo-banner,0px)] z-40 transition-[background-color,border-color,box-shadow] duration-300 ${scrolled || open ? "border-b border-slate-200/80 bg-paper/90 backdrop-blur-md" : "border-b border-transparent"}`}>
       <div className="mx-auto flex h-16 max-w-6xl items-center justify-between gap-4 px-4 sm:px-6">
         <Link href="/" aria-label="BLECA AI" className="rounded-lg"><Logo /></Link>
         <nav aria-label={t("menu")} className="hidden items-center gap-1 md:flex">
