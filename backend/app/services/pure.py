@@ -106,6 +106,46 @@ def clean_follow_ups(items, question: str = "") -> list[str]:
     return out
 
 
+def grounding_verdict(retrieved: int, relevant: int, grounded: bool) -> str:
+    """Why a tutor answer is, or is not, backed by course materials.
+
+    retrieved: excerpts found in the learner's courses; relevant: those at or above the
+    similarity threshold (the only ones the model sees); grounded: the model cited one.
+    """
+    if retrieved == 0:
+        return "no_materials"        # nothing indexed in the learner's courses
+    if relevant == 0:
+        return "below_threshold"     # excerpts exist, none close enough to the question
+    return "grounded" if grounded else "not_supported"  # relevant excerpts did not support it
+
+
+def build_evidence(rows: list[dict], threshold: float, cited_ids: list[str],
+                   described: dict[str, dict], grounded: bool) -> dict:
+    """The evidence trail shown under a tutor answer: every retrieved excerpt in retrieval
+    order with its relevance, whether it passed the threshold and whether it was cited.
+
+    rows: retrieval results ({"id", "similarity"}), best first. described: chunk id ->
+    {"material_title", "page_number", "excerpt"}; rows without a description (material
+    deleted) are left out.
+    """
+    cited = {str(c) for c in cited_ids}
+    retrieved = []
+    for row in rows:
+        info = described.get(str(row["id"]))
+        if not info:
+            continue
+        similarity = float(row["similarity"])
+        retrieved.append({
+            "rank": len(retrieved) + 1, "similarity": round(similarity, 2),
+            "material_title": info["material_title"], "page_number": info.get("page_number"),
+            "excerpt": info["excerpt"], "above_threshold": similarity >= threshold,
+            "cited": str(row["id"]) in cited,
+        })
+    relevant = sum(r["above_threshold"] for r in retrieved)
+    return {"verdict": grounding_verdict(len(retrieved), relevant, grounded),
+            "threshold": threshold, "retrieved": retrieved}
+
+
 def tutor_course_scope(requested_course_id: str | None, enrolled_course_ids: list[str]) -> list[str]:
     """Limit tutor retrieval to courses the learner is enrolled in."""
     enrolled = set(enrolled_course_ids)

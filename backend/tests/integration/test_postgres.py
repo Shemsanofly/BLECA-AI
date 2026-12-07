@@ -118,12 +118,22 @@ def test_tutor_citations_round_trip_through_uuid_arrays(pg):
     assert db.rpc("match_material_chunks", {"query_embedding": [1.0, 0.0, 0.0], "match_count": 5,
                                             "p_course_ids": [_course(db)]}).execute().data == []
 
-    out = TutorOutput(answer="It names a value.", grounded=True, source_chunk_ids=[chunk], practice_exercise="Try it.")
+    # The evidence trail is built from the real retrieval rows and stored as jsonb.
+    from app.services.pure import build_evidence
+    described = {s["chunk_id"]: s for s in tutor_service.resolve_sources([r["id"] for r in rows])}
+    evidence = build_evidence(rows, 0.45, [chunk], described, grounded=True)
+    assert evidence["verdict"] == "grounded" and evidence["retrieved"][0]["similarity"] == 1.0
+
+    out = TutorOutput(answer="It names a value.", grounded=True, source_chunk_ids=[chunk], practice_exercise="Try it.",
+                      evidence=evidence)
     conv = tutor_service.save_turn(learner, None, course, "What is a variable?", out)
     [summary] = tutor_service.list_conversations(learner)
     assert summary["id"] == conv and summary["course_title"] == "Python"
     reply = tutor_service.get_conversation(learner, conv)["messages"][1]
     assert reply["grounded"] and reply["sources"][0]["page_number"] == 3 and reply["practice_exercise"] == "Try it."
+    assert reply["evidence"]["retrieved"][0] == {
+        "rank": 1, "similarity": 1.0, "material_title": "Handbook", "page_number": 3,
+        "excerpt": "A variable names a value.", "above_threshold": True, "cited": True}
     tutor_service.delete_conversation(learner, conv)
     assert tutor_service.list_conversations(learner) == []
 

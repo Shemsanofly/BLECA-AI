@@ -28,7 +28,7 @@ def database(monkeypatch):
         c.exec_driver_sql(f"create table tutor_messages (id text primary key default {uid}, conversation_id text, "
                           "role text, content text, source_chunk_ids JSON default '[]', practice_exercise text, "
                           "follow_ups JSON default '[]', feedback_helpful boolean, feedback_comment text, "
-                          "feedback_at text, created_at text default '2026-12-01T10:00:00')")
+                          "feedback_at text, evidence JSON, created_at text default '2026-12-01T10:00:00')")
     database = db_module.Database(engine)
     monkeypatch.setattr(tutor_service, "get_db", lambda: database)
     return database
@@ -133,3 +133,20 @@ def test_follow_ups_are_saved_and_answers_can_be_rated_only_by_their_learner(dat
         with pytest.raises(HTTPException) as e:
             tutor_service.set_feedback(who, message_id, True, None)
         assert e.value.status_code == 404
+
+
+def test_evidence_trail_is_saved_with_the_answer_and_returned_in_history(database):
+    learner = _id()
+    evidence = {"verdict": "below_threshold", "threshold": 0.45, "retrieved": [
+        {"rank": 1, "similarity": 0.31, "material_title": "Python handbook", "page_number": 4,
+         "excerpt": "A variable names a value.", "above_threshold": False, "cited": False}]}
+    out = TutorOutput(answer="General guidance.", grounded=False, source_chunk_ids=[], evidence=evidence)
+    conv = tutor_service.save_turn(learner, None, None, "What is blockchain?", out)
+    question, answer = tutor_service.get_conversation(learner, conv)["messages"]
+    assert question["evidence"] is None
+    assert answer["evidence"] == evidence
+
+    # Answers saved before the evidence trail existed have none.
+    plain = TutorOutput(answer="Older answer.", grounded=False, source_chunk_ids=[])
+    conv2 = tutor_service.save_turn(learner, None, None, "Older question", plain)
+    assert tutor_service.get_conversation(learner, conv2)["messages"][1]["evidence"] is None

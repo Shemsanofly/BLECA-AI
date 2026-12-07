@@ -11,7 +11,7 @@ from app.core.config import get_settings
 from app.core.db import get_db
 from app.core.security import CurrentUser
 from app.schemas.agents import TutorInput, TutorLLMOut, TutorOutput
-from app.services.pure import clean_follow_ups, tutor_course_scope
+from app.services.pure import build_evidence, clean_follow_ups, tutor_course_scope
 from app.services.tutor_service import valid_uuid, resolve_sources
 
 _s = get_settings()
@@ -45,7 +45,8 @@ Output format:
 
 @dataclass
 class TutorContext:
-    chunks: list[dict]
+    rows: list[dict]      # everything retrieval found, best first (for the evidence trail)
+    chunks: list[dict]    # the rows relevant enough to give the model
     prompt: str
     question: str
 
@@ -93,24 +94,31 @@ async def _context(user: CurrentUser, inp: TutorInput) -> TutorContext:
     prompt = (f"Learner level: {ctx['level']}\nReply language: {lang}\n"
               f"<materials>\n{materials}\n</materials>\n<history>\n{history}\n</history>\n"
               f"<question>\n{inp.question}\n</question>")
-    return TutorContext(chunks, prompt, inp.question)
+    return TutorContext(rows, chunks, prompt, inp.question)
 
 
-async def _output(chunks: list[dict], answer: str, grounded: bool, cited_numbers: list[int],
-                  practice_exercise: str, follow_ups: list, question: str) -> TutorOutput:
+async def _output(ctx: TutorContext, answer: str, grounded: bool, cited_numbers: list[int],
+                  practice_exercise: str, follow_ups: list) -> TutorOutput:
+    chunks = ctx.chunks
     cited = list(dict.fromkeys(chunks[n - 1]["id"] for n in cited_numbers if 1 <= n <= len(chunks)))
     grounded = bool(grounded and cited)   # cannot claim grounded without sources
     # Only grounded answers carry citations, so a stored reply's sources always
     # match the "from course materials" label shown to the learner.
     cited = cited if grounded else []
-    sources = await asyncio.to_thread(resolve_sources, cited)
+    # Describe every retrieved excerpt once: the cited ones become sources, and all of
+    # them form the evidence trail.
+    described = {s["chunk_id"]: s for s in
+                 await asyncio.to_thread(resolve_sources, [r["id"] for r in ctx.rows])}
+    sources = [described[c] for c in cited if c in described]
+    evidence = build_evidence(ctx.rows, _s.tutor_min_similarity, cited, described, grounded)
     return TutorOutput(
         answer=answer,
         grounded=grounded,
         source_chunk_ids=cited,
         sources=sources,
         practice_exercise=practice_exercise or None,
-        follow_ups=clean_follow_ups(follow_ups, question),
+        follow_ups=clean_follow_ups(follow_ups, ctx.question),
+        evidence=evidence,
     )
 
 
@@ -124,8 +132,8 @@ class TutorAgent(BaseAgent[TutorInput, TutorOutput]):
         ctx = await _context(user, inp)
         out = await generate_structured(system=SYSTEM, prompt=ctx.prompt, schema=TutorLLMOut,
                                         usage=usage, temperature=0.4)
-        return await _output(ctx.chunks, out.answer, out.grounded, out.cited_numbers, out.practice_exercise,
-                             out.follow_ups, inp.question)
+        return await _output(ctx, out.answer, out.grounded, out.cited_numbers, out.practice_exercise,
+                             out.follow_ups)
 
     async def prepare_stream(self, user: CurrentUser, inp: TutorInput, usage: Usage) -> TutorContext:
         return await _context(user, inp)
@@ -140,5 +148,5 @@ class TutorAgent(BaseAgent[TutorInput, TutorOutput]):
         if not splitter.answer:
             raise ValueError("The model returned an empty answer")
         meta = parse_meta(splitter.meta_text)
-        yield await _output(ctx.chunks, splitter.answer, meta.grounded, meta.cited_numbers,
-                            meta.practice_exercise, meta.follow_ups, ctx.question)
+        yield await _output(ctx, splitter.answer, meta.grounded, meta.cited_numbers,
+                            meta.practice_exercise, meta.follow_ups)

@@ -29,10 +29,11 @@ def save_turn(learner_id: str, conversation_id: str | None, course_id: str | Non
     # carry the same keys or the assistant's citations are silently dropped.
     rows = db.table("tutor_messages").insert([
         {"conversation_id": conversation_id, "role": "user", "content": question,
-         "source_chunk_ids": [], "practice_exercise": None, "follow_ups": []},
+         "source_chunk_ids": [], "practice_exercise": None, "follow_ups": [], "evidence": None},
         {"conversation_id": conversation_id, "role": "assistant", "content": out.answer,
          "source_chunk_ids": out.source_chunk_ids, "practice_exercise": out.practice_exercise,
-         "follow_ups": out.follow_ups},
+         "follow_ups": out.follow_ups,
+         "evidence": out.evidence.model_dump(mode="json") if out.evidence else None},
     ]).execute().data
     out.message_id = next((str(r["id"]) for r in rows if r["role"] == "assistant"), None)
     return conversation_id
@@ -103,7 +104,7 @@ def get_conversation(learner_id: str, conversation_id: str) -> dict:
     conv = _owned_conversation(learner_id, conversation_id)
     messages = (db.table("tutor_messages")
                 .select("id,role,content,source_chunk_ids,practice_exercise,follow_ups,"
-                        "feedback_helpful,feedback_comment,created_at")
+                        "feedback_helpful,feedback_comment,evidence,created_at")
                 .eq("conversation_id", conversation_id).order("created_at").execute().data)
     # Resolve every citation in one batch rather than per message.
     by_id = {s["chunk_id"]: s for s in resolve_sources(
@@ -117,6 +118,7 @@ def get_conversation(learner_id: str, conversation_id: str) -> dict:
             "sources": sources, "practice_exercise": m.get("practice_exercise"),
             "follow_ups": list(m.get("follow_ups") or []),
             "helpful": m.get("feedback_helpful"), "feedback_comment": m.get("feedback_comment"),
+            "evidence": m.get("evidence"),
         })
     course_title = None
     if conv.get("course_id"):

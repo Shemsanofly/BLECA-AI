@@ -62,6 +62,27 @@ class TutorSource(BaseModel):
     excerpt: str
 
 
+class EvidenceExcerpt(BaseModel):
+    """One excerpt the tutor's search found, with how relevant it was to the question."""
+    rank: int
+    similarity: float              # cosine similarity, 2 decimals
+    material_title: str
+    page_number: int | None = None
+    excerpt: str
+    above_threshold: bool          # relevant enough to be given to the model
+    cited: bool                    # the answer cites it
+
+
+class TutorEvidence(BaseModel):
+    """How an answer was checked against the learner's course materials.
+
+    verdict: grounded | no_materials | below_threshold | not_supported
+    (see app.services.pure.grounding_verdict)."""
+    verdict: str
+    threshold: float
+    retrieved: list[EvidenceExcerpt] = []
+
+
 class TutorOutput(BaseModel):
     answer: str
     grounded: bool
@@ -69,6 +90,7 @@ class TutorOutput(BaseModel):
     sources: list[TutorSource] = []
     practice_exercise: str | None = None
     follow_ups: list[str] = []
+    evidence: TutorEvidence | None = None
     conversation_id: str | None = None
     message_id: str | None = None      # the saved answer, so the learner can rate it
 
@@ -92,6 +114,7 @@ class TutorMessageOut(BaseModel):
     follow_ups: list[str] = []
     helpful: bool | None = None
     feedback_comment: str | None = None
+    evidence: TutorEvidence | None = None
     created_at: datetime
 
 
