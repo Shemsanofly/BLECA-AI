@@ -31,7 +31,10 @@ const npx = process.platform === "win32" ? "npx.cmd" : "npx";
 
 if (process.argv.includes("--rebuild") || !fs.existsSync(path.join(root, DIST, "BUILD_ID"))) {
   console.log("Building the offline demo (first run only, about a minute)…");
+  // Building into another folder makes Next.js rewrite these two files; put them back after.
+  const kept = ["tsconfig.json", "next-env.d.ts"].map((f) => [f, fs.readFileSync(path.join(root, f))]);
   const build = spawnSync(npx, ["next", "build"], { cwd: root, env, stdio: "inherit", shell: process.platform === "win32" });
+  for (const [f, content] of kept) fs.writeFileSync(path.join(root, f), content);
   if (build.status !== 0) process.exit(build.status ?? 1);
 }
 
