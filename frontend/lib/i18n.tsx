@@ -418,6 +418,7 @@ const en = {
   themeSystem: "Match this device",
   themeLight: "Light",
   themeDark: "Dark",
+  howChecked: "How this answer was checked",
 } as const;
 
 export type Dictionary = Record<keyof typeof en, string>;

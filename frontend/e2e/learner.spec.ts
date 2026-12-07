@@ -92,6 +92,41 @@ test("tutor answers cite sources, and history survives a reload", async ({ page 
   await expect(page).toHaveURL(/\/tutor$/);
 });
 
+test("each answer shows how it was checked against the course materials", async ({ page }) => {
+  await page.goto("/tutor");
+  const box = page.getByLabel("Ask a question…");
+
+  // Nothing in the learner's courses is close enough: general guidance, and the trail says why.
+  await box.fill("What is blockchain?");
+  await box.press("Enter");
+  await expect(page.getByText("General guidance").first()).toBeVisible();
+  await expect(page.getByTestId("tutor-writing")).toHaveCount(0);
+  const check = page.getByRole("button", { name: "How this answer was checked" });
+  await expect(check).toHaveAttribute("aria-expanded", "false");
+  await check.click();
+  await expect(check).toHaveAttribute("aria-expanded", "true");
+  const trail = page.getByTestId("evidence-trail");
+  await expect(trail.getByText("No excerpt in your courses was close enough")).toBeVisible();
+  await expect(trail.getByText("Below the line")).toHaveCount(3);
+  await expect(trail.getByText("Relevance 0.31")).toBeVisible();
+
+  // A covered question: the cited excerpt is marked, the others show why they were not used.
+  await box.fill("What is a list?");
+  await box.press("Enter");
+  // Wait for the second answer to finish before opening its trail.
+  await expect(page.getByText("From course materials")).toBeVisible();
+  await expect(page.getByRole("button", { name: "How this answer was checked" })).toHaveCount(2);
+  await page.getByRole("button", { name: "How this answer was checked" }).last().click();
+  const second = page.getByTestId("evidence-trail").last();
+  await expect(second.getByText("Answered from your course materials. 2 of 3 excerpts")).toBeVisible();
+  await expect(second.getByText("Cited", { exact: true })).toHaveCount(1);
+  await expect(second.getByText("Not cited", { exact: true })).toHaveCount(1);
+
+  // The trail is saved with the answer.
+  await page.reload();
+  await expect(page.getByRole("button", { name: "How this answer was checked" })).toHaveCount(2);
+});
+
 test("rate a tutor answer, add what was wrong, and ask a suggested follow-up", async ({ page }) => {
   await page.goto("/tutor");
   const box = page.getByLabel("Ask a question…");

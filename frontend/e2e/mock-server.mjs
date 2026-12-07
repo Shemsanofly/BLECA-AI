@@ -79,6 +79,38 @@ function notify(userId, kind, params, link) {
 
 const sources = [{ chunk_id: "k1", material_id: "f1", material_title: "Python handbook", course_id: "c1", course_title: "Python for Beginners", page_number: 4, excerpt: "A variable is a name that refers to a value." }];
 
+// Tutor scenarios, chosen by words in the question. Each carries the evidence trail the real
+// tutor builds from retrieval: excerpts found in the learner's courses, their relevance, the
+// threshold (0.45, the backend default), which were cited and the verdict.
+const ev = (title, page, excerpt, similarity, cited) =>
+  ({ material_title: title, page_number: page, excerpt, similarity, above_threshold: similarity >= 0.45, cited });
+const evidence = (verdict, rows) => ({ verdict, threshold: 0.45, retrieved: rows.map((r, i) => ({ rank: i + 1, ...r })) });
+const TUTOR_SCENARIOS = [
+  { match: /blockchain|bitcoin/i, grounded: false, sources: [],
+    pieces: ["Your course materials don't cover blockchain yet. ", "**General guidance:** a blockchain is a shared record ", "that many computers keep in sync, so no single one can quietly change it."],
+    exercise: null, follow_ups: ["Which of my courses covers data storage?", "What is a database?"],
+    evidence: evidence("below_threshold", [
+      ev("Databases with SQL notes", 2, "A database stores data in tables made of rows and columns.", 0.31, false),
+      ev("Python handbook", 4, "A variable is a name that refers to a value.", 0.22, false),
+      ev("Web basics", 1, "Tags mark up text so the browser knows what each part is.", 0.17, false)]) },
+  { match: /\blists?\b/i, grounded: true,
+    sources: [{ chunk_id: "k2", material_id: "f1", material_title: "Python handbook", course_id: "c1", course_title: "Python for Beginners", page_number: 12, excerpt: "A list keeps several values in order: fruits = [\"mango\", \"banana\"]." }],
+    pieces: ["A **list** keeps several values in order, ", "inside square brackets: ", "`fruits = [\"mango\", \"banana\"]`. The first item is `fruits[0]`."],
+    exercise: "Make a list of three cities and print the second one.", follow_ups: ["How do I add an item to a list?", "What is a loop over a list?"],
+    evidence: evidence("grounded", [
+      ev("Python handbook", 12, "A list keeps several values in order: fruits = [\"mango\", \"banana\"].", 0.84, true),
+      ev("Python handbook", 13, "Items in a list are numbered from 0, so fruits[0] is the first item.", 0.71, false),
+      ev("Python handbook", 4, "A variable is a name that refers to a value.", 0.39, false)]) },
+];
+const DEFAULT_SCENARIO = { grounded: true, sources,
+  pieces: ["A **variable** ", "names a value, ", "like `age = 21`."],
+  exercise: "Create a variable called `city`.", follow_ups: ["How do I change a variable?", "What is a constant?"],
+  evidence: evidence("grounded", [
+    ev("Python handbook", 4, "A variable is a name that refers to a value.", 0.81, true),
+    ev("Python handbook", 5, "Variable names can contain letters, digits and underscores, but cannot start with a digit.", 0.58, false),
+    ev("Web basics", 1, "Tags mark up text so the browser knows what each part is.", 0.28, false)]) };
+const scenarioFor = (question = "") => TUTOR_SCENARIOS.find((sc) => sc.match.test(question)) || DEFAULT_SCENARIO;
+
 function session(email) {
   const u = USERS[email];
   return {
@@ -219,10 +251,11 @@ const server = http.createServer(async (req, res) => {
   const tutorReply = () => {
     let conv = db.conversations.find((c) => c.id === body.conversation_id);
     if (!conv) { conv = { id: `cv${db.conversations.length + 1}`, course_id: body.course_id, created_at: new Date().toISOString(), messages: [] }; db.conversations.unshift(conv); }
-    const follow_ups = ["How do I change a variable?", "What is a constant?"];
-    const reply = { answer: "A **variable** names a value, like `age = 21`.", grounded: true, source_chunk_ids: ["k1"], sources, practice_exercise: "Create a variable called `city`.", follow_ups, conversation_id: conv.id, message_id: `${conv.id}-${conv.messages.length + 1}` };
-    conv.messages.push({ id: `${conv.id}-${conv.messages.length}`, role: "user", content: body.question, grounded: false, sources: [], practice_exercise: null, follow_ups: [], helpful: null, feedback_comment: null, created_at: new Date().toISOString() },
-      { id: reply.message_id, role: "assistant", content: reply.answer, grounded: true, sources, practice_exercise: reply.practice_exercise, follow_ups, helpful: null, feedback_comment: null, created_at: new Date().toISOString() });
+    const sc = scenarioFor(body.question);
+    const follow_ups = sc.follow_ups;
+    const reply = { answer: sc.pieces.join(""), grounded: sc.grounded, source_chunk_ids: sc.sources.map((x) => x.chunk_id), sources: sc.sources, practice_exercise: sc.exercise, follow_ups, evidence: sc.evidence, conversation_id: conv.id, message_id: `${conv.id}-${conv.messages.length + 1}` };
+    conv.messages.push({ id: `${conv.id}-${conv.messages.length}`, role: "user", content: body.question, grounded: false, sources: [], practice_exercise: null, follow_ups: [], helpful: null, feedback_comment: null, evidence: null, created_at: new Date().toISOString() },
+      { id: reply.message_id, role: "assistant", content: reply.answer, grounded: sc.grounded, sources: sc.sources, practice_exercise: reply.practice_exercise, follow_ups, helpful: null, feedback_comment: null, evidence: sc.evidence, created_at: new Date().toISOString() });
     return reply;
   };
   if (p === "/ai/tutor") return send(200, tutorReply());
@@ -231,7 +264,7 @@ const server = http.createServer(async (req, res) => {
     res.writeHead(200, { "Content-Type": "text/event-stream", "Cache-Control": "no-cache" });
     const event = (name, data) => res.write(`event: ${name}\ndata: ${JSON.stringify(data)}\n\n`);
     // A question mentioning "slowly" keeps writing for a while, so it can be stopped.
-    const pieces = ["A **variable** ", "names a value, ", "like `age = 21`.", ...(/slowly/i.test(body.question || "") ? Array(40).fill(" More detail.") : [])];
+    const pieces = [...scenarioFor(body.question).pieces, ...(/slowly/i.test(body.question || "") ? Array(40).fill(" More detail.") : [])];
     let closed = false;
     res.on("close", () => { closed = true; }); // the learner pressed Stop
     for (const text of pieces) {

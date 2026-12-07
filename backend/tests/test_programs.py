@@ -4,6 +4,7 @@ from uuid import uuid4
 import pytest
 from fastapi import HTTPException
 from sqlalchemy import create_engine
+from sqlalchemy.pool import StaticPool
 
 from app.core import db as db_module
 from app.services import (assessment_service, certificate_service, mentoring_service,
@@ -21,7 +22,8 @@ SCHEMA = [
     "create table user_roles (user_id text references profiles(id), role text, primary key (user_id, role))",
     "create table audit_log (id integer primary key, actor_id text, action text, entity text, entity_id text, details JSON)",
     "create table learner_profiles (user_id text primary key references profiles(id), interests JSON, goals text)",
-    "create table courses (id text primary key, title text, status text)",
+    "create table courses (id text primary key, title text, status text, created_by text)",
+    "create table course_instructors (course_id text, instructor_id text, primary key (course_id, instructor_id))",
     "create table modules (id text primary key, course_id text references courses(id), title text, position int)",
     "create table lessons (id text primary key, module_id text references modules(id), title text, content text, position int)",
     "create table lesson_progress (learner_id text, lesson_id text, primary key (learner_id, lesson_id))",
@@ -44,7 +46,9 @@ SCHEMA = [
 
 @pytest.fixture
 def database(monkeypatch):
-    engine = create_engine("sqlite+pysqlite:///:memory:")
+    # One shared connection, so requests served on TestClient's thread see the same data.
+    engine = create_engine("sqlite+pysqlite:///:memory:", poolclass=StaticPool,
+                           connect_args={"check_same_thread": False})
     with engine.begin() as c:
         for statement in SCHEMA:
             c.exec_driver_sql(statement)
@@ -308,3 +312,62 @@ def test_results_show_scores_and_feedback_but_not_answers(database):
     assert done["score"] == 75.0 and done["written"][0]["comment"] == "Close" and done["written"][0]["points"] == 2
     assert "reference_answer" not in str(done) and "Repeats code" not in str(done)
     assert results_service.my_results(_person(database, "Someone else")) == []
+
+
+# ---------- who may review which attempts ----------
+
+def _quiz_attempt(db, learner, course_owner, title):
+    course, assessment, attempt = _id(), _id(), _id()
+    db.table("courses").insert({"id": course, "title": title, "status": "published", "created_by": course_owner}).execute()
+    db.table("assessments").insert({"id": assessment, "title": f"{title} quiz", "type": "quiz", "course_id": course}).execute()
+    db.table("assessment_attempts").insert({"id": attempt, "assessment_id": assessment, "learner_id": learner, "answers": {},
+                                            "submitted_at": "2026-12-01T09:00:00", "needs_review": True}).execute()
+    return course, attempt
+
+
+def test_instructors_review_only_attempts_on_their_own_courses(database):
+    learner = _person(database, "Amina")
+    mine, other, assigned = (_person(database, n, ("instructor",)) for n in ("Mine", "Other", "Assigned"))
+    admin = _person(database, "Admin", ("admin",))
+    own_course, own_attempt = _quiz_attempt(database, learner, mine, "Python")
+    other_course, other_attempt = _quiz_attempt(database, learner, other, "Web")
+    placement = _placement(database, learner)
+    database.table("assessment_attempts").update({"submitted_at": "2026-12-01T10:00:00", "needs_review": True}) \
+        .eq("id", placement).execute()
+    database.table("course_instructors").insert({"course_id": other_course, "instructor_id": assigned}).execute()
+
+    def visible(user, roles):
+        ids = review_service.reviewable_assessment_ids(user, roles)
+        return {a["id"] for a in review_service.list_attempts("pending", assessment_ids=ids)}
+
+    assert visible(admin, {"admin"}) == {own_attempt, other_attempt, placement}
+    assert visible(mine, {"instructor"}) == {own_attempt}
+    assert visible(assigned, {"instructor"}) == {other_attempt}   # taught, not created
+    assert visible(_person(database, "New", ("instructor",)), {"instructor"}) == set()
+
+    review_service.ensure_can_review(mine, {"instructor"}, own_attempt)
+    review_service.ensure_can_review(admin, {"admin"}, placement)
+    # Another instructor's course and placement tests look missing, not forbidden.
+    for attempt in (other_attempt, placement, "not-a-uuid"):
+        with pytest.raises(HTTPException) as e:
+            review_service.ensure_can_review(mine, {"instructor"}, attempt)
+        assert e.value.status_code == 404
+
+
+def test_review_routes_apply_the_reviewer_scope(database):
+    from fastapi.testclient import TestClient
+    from app.core.security import CurrentUser, get_current_user
+    from app.main import app
+    learner, mine, other = _person(database, "Amina"), _person(database, "Mine", ("instructor",)), _person(database, "Other", ("instructor",))
+    _, own_attempt = _quiz_attempt(database, learner, mine, "Python")
+    _, other_attempt = _quiz_attempt(database, learner, other, "Web")
+    app.dependency_overrides[get_current_user] = lambda: CurrentUser(id=mine, email=None, roles=frozenset({"instructor"}))
+    try:
+        with TestClient(app) as client:
+            listed = client.get("/api/v1/reviews/attempts").json()
+            assert [a["id"] for a in listed] == [own_attempt]
+            assert client.get(f"/api/v1/reviews/attempts/{other_attempt}").status_code == 404
+            assert client.post(f"/api/v1/reviews/attempts/{other_attempt}", json={"grades": {"q2": {"points": 1}}}).status_code == 404
+            assert client.get(f"/api/v1/reviews/attempts/{own_attempt}").status_code == 200
+    finally:
+        app.dependency_overrides.clear()

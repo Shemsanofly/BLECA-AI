@@ -418,5 +418,6 @@ const sw: Dictionary = {
   themeSystem: "Fuata kifaa hiki",
   themeLight: "Mwanga",
   themeDark: "Giza",
+  howChecked: "Jinsi jibu hili lilivyothibitishwa",
 };
 export default sw;
