@@ -21,6 +21,9 @@ class Settings(BaseSettings):
     # On Gemini 2.5 models "thinking" tokens count towards it, so keep it generous.
     ai_max_output_tokens: int = 8192
     tutor_min_similarity: float = 0.45
+    # How many proxies in front of the API append to X-Forwarded-For (Render: 1). Rate limits
+    # key on the address that the outermost trusted proxy saw; 0 ignores the header.
+    trusted_proxy_hops: int = 1
 
     # Email notifications (optional). Without SMTP_HOST, notifications are in-app only.
     app_url: str = "http://localhost:3000"   # frontend address, for links in emails
