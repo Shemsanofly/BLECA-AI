@@ -69,7 +69,9 @@ def test_clean_follow_ups_keeps_three_distinct_short_questions():
 # ---- endpoint ------------------------------------------------------------------
 
 LEARNER = CurrentUser(id="11111111-1111-4111-8111-111111111111", email=None, roles=frozenset({"learner"}))
-CHUNKS = [{"id": "chunk-a", "content": "x"}, {"id": "chunk-b", "content": "y"}]
+CHUNKS = [{"id": "chunk-a", "content": "x", "similarity": 0.82}, {"id": "chunk-b", "content": "y", "similarity": 0.61}]
+# Retrieval also found an excerpt too far from the question to give the model.
+ROWS = CHUNKS + [{"id": "chunk-c", "content": "z", "similarity": 0.2}]
 
 
 @pytest.fixture
@@ -80,7 +82,7 @@ def harness(monkeypatch):
                         lambda self, run_id, out, status, error, usage, t0: runs["finished"].append((status, error)))
 
     async def context(user, inp):
-        return TutorContext(CHUNKS, "prompt", inp.question)
+        return TutorContext(ROWS, CHUNKS, "prompt", inp.question)
     monkeypatch.setattr(tutor, "_context", context)
     monkeypatch.setattr(tutor, "resolve_sources", lambda ids: [
         {"chunk_id": i, "material_id": "m", "material_title": "Handbook", "excerpt": "..."} for i in ids])
@@ -119,6 +121,11 @@ def test_stream_sends_text_then_the_saved_reply(harness):
     assert done["practice_exercise"] == "Make a variable `city`."
     # Suggestions are tidied: no blanks, non-text or repeats of the question, at most three.
     assert done["follow_ups"] == ["How do I change a variable?", "What is a constant?", "What is a type?"]
+    # The evidence trail lists everything retrieval found, in retrieval order.
+    ev = done["evidence"]
+    assert ev["verdict"] == "grounded" and ev["threshold"] == pytest.approx(0.45)
+    assert [(r["similarity"], r["above_threshold"], r["cited"]) for r in ev["retrieved"]] == [
+        (0.82, True, True), (0.61, True, True), (0.2, False, False)]
     assert harness["finished"] == [("success", None)]
 
 
@@ -127,6 +134,8 @@ def test_grounded_claim_without_valid_citations_is_not_trusted(harness):
     with TestClient(app) as client:
         name, done = _events(client.post("/api/v1/ai/tutor/stream", json={"question": "Why?"}))[-1]
     assert name == "done" and done["grounded"] is False and done["source_chunk_ids"] == []
+    assert done["evidence"]["verdict"] == "not_supported"
+    assert not any(r["cited"] for r in done["evidence"]["retrieved"])
 
 
 def test_model_failure_mid_answer_ends_with_an_error_event(harness):

@@ -1,0 +1,41 @@
+# Tutor retrieval benchmarks, 2026-12-07
+
+Machine: 4 vCPU Xeon 2.3 GHz, 16 GB RAM, PostgreSQL 16, loopback. Random 768-dimension
+embeddings stored as double precision[]; top 5 per query; medians of timed runs after warm-up.
+
+## 1. Baseline: match_material_chunks with the original cosine_similarity (commit f9e4744)
+
+Script: one approved material in one course with N chunks (about 1 KB of text each),
+12 queries per size, first 2 dropped as warm-up, 10 timed. Summary as recorded at the time:
+
+### Tutor retrieval (`match_material_chunks`), synthetic data
+I inserted one approved material for one course with N chunks. Each chunk has a random 768-dim `double precision[]` embedding and about 1 KB of text. Each query used a random vector with `match_count`=5, timed from Python with psycopg; I dropped 2 warm-up runs and timed 10.
+
+| Chunks | Table size | Median | Min | Max |
+|---|---|---|---|---|
+| 1,000 | 9.4 MB | **298 ms** | 253 | 352 |
+| 5,000 | 46 MB | **1,404 ms** | 1,229 | 1,979 |
+| 20,000 | 182 MB | **6,326 ms** | 5,208 | 7,502 |
+
+Retrieval latency grows linearly, at about 0.3 ms per chunk, for a single query with no other load. EXPLAIN ANALYZE at 20k shows the sequential scan itself takes 15 ms; the rest (about 5.5 s) is the `cosine_similarity` SQL function (unnest + join + aggregate) evaluated for every row before a top-N sort, plus TOAST reads (22,858 buffers read). There is no index or ANN; this is an exact full scan of every chunk in the learner's enrolled courses. This adds directly to tutor answer time on top of Gemini latency, which was not measured.
+
+## 2. Old vs new cosine_similarity (migration 014), bare benchmark table
+
+Script: table of N chunks with random 768-dimension embeddings, 7 queries per variant,
+first 2 dropped, median of 5. Top-5 ids and scores were checked to be identical
+(difference below 1e-12) before timing. Raw output:
+
+```
+n= 1000 old, scored twice    median    310.4 ms
+n= 1000 new, scored twice    median    129.5 ms
+n= 1000 new, scored once     median    182.9 ms
+n= 5000 old, scored twice    median   1482.0 ms
+n= 5000 new, scored twice    median    747.4 ms
+n= 5000 new, scored once     median    951.9 ms
+```
+
+"Scored twice" is the shape used by match_material_chunks (score in the select list and in
+ORDER BY; PostgreSQL evaluates the identical expression once). A PL/pgSQL loop version was
+also tried and was slower than the unnest(a, b) version (822 ms vs 762 ms at 5,000 chunks),
+so it was not used. Adding the "both values present" filter for parity with the old function
+cost nothing measurable (885 ms vs 925 ms in a separate run at 5,000 chunks).

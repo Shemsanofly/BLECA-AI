@@ -23,18 +23,29 @@ learner = Depends(require_roles("learner"))
 # ---- Written-answer review (admins and instructors) ----
 @router.get("/reviews/attempts")
 async def list_reviews(status: str = Query("pending", pattern="^(pending|reviewed)$"), user: CurrentUser = staff):
-    return await asyncio.to_thread(review_service.list_attempts, status)
+    """Admins see every attempt; instructors only those on courses they created or teach."""
+    def run():
+        ids = review_service.reviewable_assessment_ids(user.id, user.roles)
+        return review_service.list_attempts(status, assessment_ids=ids)
+    return await asyncio.to_thread(run)
 
 
 @router.get("/reviews/attempts/{attempt_id}")
 async def get_review(attempt_id: str, user: CurrentUser = staff):
-    return await asyncio.to_thread(review_service.get_attempt, attempt_id)
+    def run():
+        review_service.ensure_can_review(user.id, user.roles, attempt_id)
+        return review_service.get_attempt(attempt_id)
+    return await asyncio.to_thread(run)
 
 
 @router.post("/reviews/attempts/{attempt_id}")
 async def submit_review(attempt_id: str, body: ReviewIn, user: CurrentUser = staff):
     grades = {qid: g.model_dump() for qid, g in body.grades.items()}
-    return await asyncio.to_thread(review_service.submit_review, user.id, attempt_id, grades)
+
+    def run():
+        review_service.ensure_can_review(user.id, user.roles, attempt_id)
+        return review_service.submit_review(user.id, attempt_id, grades)
+    return await asyncio.to_thread(run)
 
 
 # ---- Mentoring ----

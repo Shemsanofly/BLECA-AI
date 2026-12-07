@@ -10,7 +10,8 @@
     "typecheck": "tsc --noEmit",
     "test:e2e": "playwright test --project=desktop --project=mobile",
     "test:perf": "playwright test --project=lighthouse",
-    "check:bundle": "node scripts/check-bundle-size.mjs"
+    "check:bundle": "node scripts/check-bundle-size.mjs",
+    "demo": "node scripts/demo.mjs"
   },
   "dependencies": {
     "@supabase/auth-js": "^2.120.0",

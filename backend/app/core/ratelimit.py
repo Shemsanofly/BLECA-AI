@@ -37,9 +37,22 @@ class RateLimiter:
 
 
 def client_ip(request: Request) -> str:
-    """The caller's address. Behind a proxy (Render, Vercel) it is the first X-Forwarded-For hop."""
-    forwarded = request.headers.get("x-forwarded-for", "")
-    return forwarded.split(",")[0].strip() or (request.client.host if request.client else "unknown")
+    """The caller's address, for rate limits.
+
+    Each proxy appends the address it received the request from to X-Forwarded-For, so only
+    the last TRUSTED_PROXY_HOPS entries were written by our own proxies; anything to their
+    left came from the caller and can be made up. With one proxy in front (Render), the
+    right-most entry is the real client. With 0, the header is ignored.
+    """
+    from app.core.config import get_settings
+    hops = get_settings().trusted_proxy_hops
+    direct = request.client.host if request.client else "unknown"
+    if hops <= 0:
+        return direct
+    entries = [e.strip() for e in request.headers.get("x-forwarded-for", "").split(",") if e.strip()]
+    if not entries:
+        return direct
+    return entries[-hops] if len(entries) >= hops else entries[0]
 
 
 certificate_lookups = RateLimiter(limit=30, window_seconds=60)

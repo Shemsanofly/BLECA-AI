@@ -53,6 +53,12 @@ def _load_roles(user_id: str, claims: dict | None = None) -> frozenset[str]:
         return _roles_cache[user_id]
     db = get_db()
     if claims is not None:
+        # An access token stays valid for up to an hour after its account is deleted. Without
+        # this check, the next request would quietly re-create the profile and learner role.
+        deleted = (db.table("audit_log").select("id").eq("action", "delete_account")
+                   .eq("entity_id", user_id).limit(1).execute().data)
+        if deleted:
+            raise _unauthorized("This account has been deleted.")
         metadata = claims.get("user_metadata") or {}
         email = claims.get("email")
         full_name = metadata.get("full_name") or (email.split("@", 1)[0] if email else None) or "Learner"
@@ -77,7 +83,9 @@ def get_current_user(
     if creds is None:
         raise _unauthorized("Missing bearer token")
     claims = decode_token(creds.credentials)
-    uid = claims["sub"]
+    uid = claims.get("sub")
+    if not uid:
+        raise _unauthorized()
     return CurrentUser(id=uid, email=claims.get("email"), roles=_load_roles(uid, claims))
 
 

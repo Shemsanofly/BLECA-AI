@@ -118,14 +118,41 @@ def test_tutor_citations_round_trip_through_uuid_arrays(pg):
     assert db.rpc("match_material_chunks", {"query_embedding": [1.0, 0.0, 0.0], "match_count": 5,
                                             "p_course_ids": [_course(db)]}).execute().data == []
 
-    out = TutorOutput(answer="It names a value.", grounded=True, source_chunk_ids=[chunk], practice_exercise="Try it.")
+    # The evidence trail is built from the real retrieval rows and stored as jsonb.
+    from app.services.pure import build_evidence
+    described = {s["chunk_id"]: s for s in tutor_service.resolve_sources([r["id"] for r in rows])}
+    evidence = build_evidence(rows, 0.45, [chunk], described, grounded=True)
+    assert evidence["verdict"] == "grounded" and evidence["retrieved"][0]["similarity"] == 1.0
+
+    out = TutorOutput(answer="It names a value.", grounded=True, source_chunk_ids=[chunk], practice_exercise="Try it.",
+                      evidence=evidence)
     conv = tutor_service.save_turn(learner, None, course, "What is a variable?", out)
     [summary] = tutor_service.list_conversations(learner)
     assert summary["id"] == conv and summary["course_title"] == "Python"
     reply = tutor_service.get_conversation(learner, conv)["messages"][1]
     assert reply["grounded"] and reply["sources"][0]["page_number"] == 3 and reply["practice_exercise"] == "Try it."
+    assert reply["evidence"]["retrieved"][0] == {
+        "rank": 1, "similarity": 1.0, "material_title": "Handbook", "page_number": 3,
+        "excerpt": "A variable names a value.", "above_threshold": True, "cited": True}
     tutor_service.delete_conversation(learner, conv)
     assert tutor_service.list_conversations(learner) == []
+
+
+def test_cosine_similarity_matches_the_definition(pg):
+    import math
+    import psycopg
+    from app import migrate
+    cases = [([1, 0, 0], [1, 0, 0], 1.0), ([1, 0], [0, 1], 0.0), ([1, 2, 3], [-1, -2, -3], -1.0),
+             ([0, 0], [1, 1], 0.0), ([1, 2, 3], [1, 2], 1.0),  # only shared positions count
+             ([0.3, -1.2, 2.5, 0.0], [1.1, 0.4, -0.7, 2.0], None)]
+    with psycopg.connect(migrate.psycopg_url(pg["url"])) as conn:
+        for a, b, expected in cases:
+            got = conn.execute("select cosine_similarity(%s::float8[], %s::float8[])", (a, b)).fetchone()[0]
+            if expected is None:
+                dot = sum(x * y for x, y in zip(a, b))
+                expected = dot / math.sqrt(sum(x * x for x in a) * sum(y * y for y in b))
+            assert got == pytest.approx(expected, abs=1e-12), (a, b)
+        assert conn.execute("select cosine_similarity(null, array[1]::float8[])").fetchone()[0] is None
 
 
 # ---------- course editing (unique positions, cascades) ----------

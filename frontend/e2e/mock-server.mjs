@@ -79,6 +79,71 @@ function notify(userId, kind, params, link) {
 
 const sources = [{ chunk_id: "k1", material_id: "f1", material_title: "Python handbook", course_id: "c1", course_title: "Python for Beginners", page_number: 4, excerpt: "A variable is a name that refers to a value." }];
 
+// Tutor scenarios, chosen by words in the question. Each carries the evidence trail the real
+// tutor builds from retrieval: excerpts found in the learner's courses, their relevance, the
+// threshold (0.45, the backend default), which were cited and the verdict.
+const ev = (title, page, excerpt, similarity, cited) =>
+  ({ material_title: title, page_number: page, excerpt, similarity, above_threshold: similarity >= 0.45, cited });
+const evidence = (verdict, rows) => ({ verdict, threshold: 0.45, retrieved: rows.map((r, i) => ({ rank: i + 1, ...r })) });
+const TUTOR_SCENARIOS = [
+  { match: /blockchain|bitcoin/i, grounded: false, sources: [],
+    pieces: ["Your course materials don't cover blockchain yet. ", "**General guidance:** a blockchain is a shared record ", "that many computers keep in sync, so no single one can quietly change it."],
+    exercise: null, follow_ups: ["Which of my courses covers data storage?", "What is a database?"],
+    evidence: evidence("below_threshold", [
+      ev("Databases with SQL notes", 2, "A database stores data in tables made of rows and columns.", 0.31, false),
+      ev("Python handbook", 4, "A variable is a name that refers to a value.", 0.22, false),
+      ev("Web basics", 1, "Tags mark up text so the browser knows what each part is.", 0.17, false)]) },
+  { match: /append|add an item/i, grounded: true,
+    sources: [{ chunk_id: "k3", material_id: "f1", material_title: "Python handbook", course_id: "c1", course_title: "Python for Beginners", page_number: 14, excerpt: "append() adds an item to the end of a list: fruits.append(\"orange\")." }],
+    pieces: ["Use `append()` to add an item to the end of a list: ", "`fruits.append(\"orange\")`. ", "The list grows by one."],
+    exercise: "Start with an empty list and append three numbers to it.", follow_ups: ["What is a list?", "What is a variable?"],
+    evidence: evidence("grounded", [
+      ev("Python handbook", 14, "append() adds an item to the end of a list: fruits.append(\"orange\").", 0.86, true),
+      ev("Python handbook", 12, "A list keeps several values in order: fruits = [\"mango\", \"banana\"].", 0.63, false),
+      ev("Web basics", 3, "Lists in a web page are made with ul and li tags.", 0.41, false)]) },
+  { match: /\bloops?\b/i, grounded: true,
+    sources: [{ chunk_id: "k4", material_id: "f1", material_title: "Python handbook", course_id: "c1", course_title: "Python for Beginners", page_number: 18, excerpt: "A for loop repeats code once for each item: for fruit in fruits: print(fruit)." }],
+    pieces: ["A **for loop** runs the same code once for each item: ", "`for fruit in fruits: print(fruit)` ", "prints every fruit in turn."],
+    exercise: "Loop over a list of three names and print a greeting for each.", follow_ups: ["What is a list?", "How do I add an item to a list?"],
+    evidence: evidence("grounded", [
+      ev("Python handbook", 18, "A for loop repeats code once for each item: for fruit in fruits: print(fruit).", 0.82, true),
+      ev("Python handbook", 19, "A while loop repeats until its condition is false.", 0.66, false),
+      ev("Python handbook", 12, "A list keeps several values in order: fruits = [\"mango\", \"banana\"].", 0.44, false)]) },
+  { match: /database|data storage|\bsql\b/i, grounded: true,
+    sources: [{ chunk_id: "k5", material_id: "f2", material_title: "Databases with SQL notes", course_id: "c2", course_title: "Data Basics", page_number: 2, excerpt: "A database stores data in tables made of rows and columns." }],
+    pieces: ["A **database** keeps data in tables of rows and columns, ", "so it can be searched and updated safely. ", "Your *Data Basics* course covers this."],
+    exercise: "Sketch a table for a class register: which columns would it need?", follow_ups: ["What is a list?", "What is blockchain?"],
+    evidence: evidence("grounded", [
+      ev("Databases with SQL notes", 2, "A database stores data in tables made of rows and columns.", 0.88, true),
+      ev("Databases with SQL notes", 3, "Each row is one record; each column is one kind of fact about it.", 0.69, false),
+      ev("Python handbook", 12, "A list keeps several values in order: fruits = [\"mango\", \"banana\"].", 0.33, false)]) },
+  { match: /\blists?\b/i, grounded: true,
+    sources: [{ chunk_id: "k2", material_id: "f1", material_title: "Python handbook", course_id: "c1", course_title: "Python for Beginners", page_number: 12, excerpt: "A list keeps several values in order: fruits = [\"mango\", \"banana\"]." }],
+    pieces: ["A **list** keeps several values in order, ", "inside square brackets: ", "`fruits = [\"mango\", \"banana\"]`. The first item is `fruits[0]`."],
+    exercise: "Make a list of three cities and print the second one.", follow_ups: ["How do I add an item to a list?", "What is a loop over a list?"],
+    evidence: evidence("grounded", [
+      ev("Python handbook", 12, "A list keeps several values in order: fruits = [\"mango\", \"banana\"].", 0.84, true),
+      ev("Python handbook", 13, "Items in a list are numbered from 0, so fruits[0] is the first item.", 0.71, false),
+      ev("Python handbook", 4, "A variable is a name that refers to a value.", 0.39, false)]) },
+];
+const VARIABLE_SCENARIO = { grounded: true, sources,
+  pieces: ["A **variable** ", "names a value, ", "like `age = 21`."],
+  exercise: "Create a variable called `city`.", follow_ups: ["How do I change a variable?", "What is a constant?"],
+  evidence: evidence("grounded", [
+    ev("Python handbook", 4, "A variable is a name that refers to a value.", 0.81, true),
+    ev("Python handbook", 5, "Variable names can contain letters, digits and underscores, but cannot start with a digit.", 0.58, false),
+    ev("Web basics", 1, "Tags mark up text so the browser knows what each part is.", 0.28, false)]) };
+// Anything else: say plainly that this offline demo only has a few pre-written answers.
+const UNSCRIPTED_SCENARIO = { grounded: false, sources: [],
+  pieces: ["This offline demo has pre-written answers for a few questions only. ", "Try \"What is a list?\", \"What is a variable?\" ", "or \"What is blockchain?\"."],
+  exercise: null, follow_ups: ["What is a list?", "What is a variable?"],
+  evidence: evidence("below_threshold", [
+    ev("Python handbook", 4, "A variable is a name that refers to a value.", 0.24, false),
+    ev("Web basics", 1, "Tags mark up text so the browser knows what each part is.", 0.19, false)]) };
+const scenarioFor = (question = "") =>
+  TUTOR_SCENARIOS.find((sc) => sc.match.test(question))
+  || (/variab|constant|outage/i.test(question) ? VARIABLE_SCENARIO : UNSCRIPTED_SCENARIO);
+
 function session(email) {
   const u = USERS[email];
   return {
@@ -219,10 +284,11 @@ const server = http.createServer(async (req, res) => {
   const tutorReply = () => {
     let conv = db.conversations.find((c) => c.id === body.conversation_id);
     if (!conv) { conv = { id: `cv${db.conversations.length + 1}`, course_id: body.course_id, created_at: new Date().toISOString(), messages: [] }; db.conversations.unshift(conv); }
-    const follow_ups = ["How do I change a variable?", "What is a constant?"];
-    const reply = { answer: "A **variable** names a value, like `age = 21`.", grounded: true, source_chunk_ids: ["k1"], sources, practice_exercise: "Create a variable called `city`.", follow_ups, conversation_id: conv.id, message_id: `${conv.id}-${conv.messages.length + 1}` };
-    conv.messages.push({ id: `${conv.id}-${conv.messages.length}`, role: "user", content: body.question, grounded: false, sources: [], practice_exercise: null, follow_ups: [], helpful: null, feedback_comment: null, created_at: new Date().toISOString() },
-      { id: reply.message_id, role: "assistant", content: reply.answer, grounded: true, sources, practice_exercise: reply.practice_exercise, follow_ups, helpful: null, feedback_comment: null, created_at: new Date().toISOString() });
+    const sc = scenarioFor(body.question);
+    const follow_ups = sc.follow_ups;
+    const reply = { answer: sc.pieces.join(""), grounded: sc.grounded, source_chunk_ids: sc.sources.map((x) => x.chunk_id), sources: sc.sources, practice_exercise: sc.exercise, follow_ups, evidence: sc.evidence, conversation_id: conv.id, message_id: `${conv.id}-${conv.messages.length + 1}` };
+    conv.messages.push({ id: `${conv.id}-${conv.messages.length}`, role: "user", content: body.question, grounded: false, sources: [], practice_exercise: null, follow_ups: [], helpful: null, feedback_comment: null, evidence: null, created_at: new Date().toISOString() },
+      { id: reply.message_id, role: "assistant", content: reply.answer, grounded: sc.grounded, sources: sc.sources, practice_exercise: reply.practice_exercise, follow_ups, helpful: null, feedback_comment: null, evidence: sc.evidence, created_at: new Date().toISOString() });
     return reply;
   };
   if (p === "/ai/tutor") return send(200, tutorReply());
@@ -231,7 +297,7 @@ const server = http.createServer(async (req, res) => {
     res.writeHead(200, { "Content-Type": "text/event-stream", "Cache-Control": "no-cache" });
     const event = (name, data) => res.write(`event: ${name}\ndata: ${JSON.stringify(data)}\n\n`);
     // A question mentioning "slowly" keeps writing for a while, so it can be stopped.
-    const pieces = ["A **variable** ", "names a value, ", "like `age = 21`.", ...(/slowly/i.test(body.question || "") ? Array(40).fill(" More detail.") : [])];
+    const pieces = [...scenarioFor(body.question).pieces, ...(/slowly/i.test(body.question || "") ? Array(40).fill(" More detail.") : [])];
     let closed = false;
     res.on("close", () => { closed = true; }); // the learner pressed Stop
     for (const text of pieces) {
@@ -257,8 +323,17 @@ const server = http.createServer(async (req, res) => {
       { id: "ta1", question: "What does a cell hold?", answer: "A cell holds a **value** or a formula.", grounded: true, helpful: false, comment: "Didn't explain formulas", course_id: "ac1", course_title: "Data Basics", created_at: "2026-12-02T10:00:00Z" },
       { id: "ta2", question: "How do pivot tables work?", answer: "The course materials don't cover pivot tables. In general, a pivot table summarises rows.", grounded: false, helpful: false, comment: null, course_id: "ac1", course_title: "Data Basics", created_at: "2026-12-01T09:00:00Z" },
       { id: "ta3", question: "What is a chart?", answer: "A chart shows data as a picture.", grounded: true, helpful: true, comment: null, course_id: null, course_title: null, created_at: "2026-11-30T08:00:00Z" },
-    ].filter((i) => (which === "unhelpful" ? i.helpful === false : which === "helpful" ? i.helpful === true : !i.grounded));
-    return send(200, { summary: { days: 30, answers: 42, ungrounded: 6, rated: 12, helpful: 9, unhelpful: 3 }, items });
+    ];
+    // Answers given in this session come first, so a rating made in a demo shows up here.
+    const live = db.conversations.flatMap((c) => c.messages.flatMap((msg, i) => msg.role !== "assistant" ? [] : [{
+      id: msg.id, question: c.messages[i - 1]?.content || "", answer: msg.content, grounded: msg.grounded,
+      helpful: msg.helpful, comment: msg.feedback_comment, course_id: "c1", course_title: "Python for Beginners", created_at: msg.created_at }]))
+      .reverse();
+    const pick = (i) => (which === "unhelpful" ? i.helpful === false : which === "helpful" ? i.helpful === true : !i.grounded);
+    const count = (f) => live.filter(f).length;
+    const summary = { days: 30, answers: 42 + live.length, ungrounded: 6 + count((i) => !i.grounded),
+      rated: 12 + count((i) => i.helpful !== null), helpful: 9 + count((i) => i.helpful === true), unhelpful: 3 + count((i) => i.helpful === false) };
+    return send(200, { summary, items: [...live, ...items].filter(pick) });
   }
   if ((m = p.match(/^\/tutor\/conversations\/(\w+)$/))) {
     const conv = db.conversations.find((c) => c.id === m[1]);

@@ -151,3 +151,45 @@ def test_table_queries_share_a_transaction_and_roll_back_together():
             raise RuntimeError("fail before commit")
 
     assert database.table("chunks").select("id,body").execute().data == [{"id": 1, "body": "original"}]
+
+
+def test_nested_relations_load_with_one_query_per_relation_not_per_row():
+    from sqlalchemy import event
+    engine = create_engine("sqlite+pysqlite:///:memory:")
+    metadata = MetaData()
+    levels = Table("levels", metadata, Column("id", Integer, primary_key=True), Column("name", String))
+    courses = Table("courses", metadata, Column("id", Integer, primary_key=True), Column("title", String),
+                    Column("level_id", ForeignKey("levels.id")))
+    modules = Table("modules", metadata, Column("id", Integer, primary_key=True),
+                    Column("course_id", ForeignKey("courses.id")), Column("title", String))
+    lessons = Table("lessons", metadata, Column("id", Integer, primary_key=True),
+                    Column("module_id", ForeignKey("modules.id")), Column("title", String))
+    metadata.create_all(engine)
+    with engine.begin() as connection:
+        connection.execute(levels.insert(), [{"id": 1, "name": "Beginner"}])
+        connection.execute(courses.insert(), [{"id": c, "title": f"C{c}", "level_id": 1} for c in (1, 2, 3)]
+                           + [{"id": 4, "title": "C4", "level_id": None}])
+        connection.execute(modules.insert(), [{"id": c * 10 + m, "course_id": c, "title": f"M{c}{m}"}
+                                              for c in (1, 2, 3) for m in (1, 2)])
+        connection.execute(lessons.insert(), [{"id": 100 + i, "module_id": 11, "title": f"L{i}"} for i in (1, 2)])
+    database = db.Database(engine)
+    database.table("courses").select("id").execute()  # reflect the tables before counting
+    for name in ("levels", "modules", "lessons"):
+        database._table(name)
+        database.foreign_keys(name)
+    database.foreign_keys("courses")
+
+    statements = []
+    event.listen(engine, "before_cursor_execute", lambda *args: statements.append(args[2]))
+    rows = (database.table("courses").select("title,levels(name),modules(title,lessons(title))")
+            .order("id").execute().data)
+
+    # courses, levels, modules and lessons: four queries however many rows there are
+    assert len(statements) == 4
+    assert rows[0] == {"title": "C1", "levels": {"name": "Beginner"},
+                       "modules": [{"title": "M11", "lessons": [{"title": "L1"}, {"title": "L2"}]},
+                                   {"title": "M12", "lessons": []}]}
+    assert rows[3] == {"title": "C4", "levels": None, "modules": []}
+    # rows that point at the same record get separate copies
+    rows[0]["levels"]["name"] = "changed"
+    assert rows[1]["levels"] == {"name": "Beginner"}

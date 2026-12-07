@@ -44,6 +44,8 @@ const securityHeaders = [
 
 export default {
   reactStrictMode: true,
+  // The offline demo builds into its own folder, so it never replaces a real build.
+  distDir: process.env.NEXT_DIST_DIR || ".next",
   poweredByHeader: false,
   // The repository root has its own lockfile; this app is self-contained in frontend/.
   outputFileTracingRoot: fileURLToPath(new URL(".", import.meta.url)),

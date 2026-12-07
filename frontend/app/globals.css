@@ -123,3 +123,6 @@
   .md tr:last-child td { @apply border-b-0; }
   .md-chat { @apply text-[15px]; }
 }
+
+/* Offline demo banner (components/demo-banner.tsx) sets --demo-banner; 0 otherwise. */
+body { padding-top: var(--demo-banner, 0px); }

@@ -15,6 +15,9 @@ an AI tutor. See [DEPLOY.md](DEPLOY.md) to get running and
   the cited material, page and excerpt, and past conversations can be reopened
   or deleted. Answers can be stopped part-way, suggest follow-up questions, and
   can be rated helpful or not, with an optional note on what was wrong.
+- See how each tutor answer was checked: the excerpts the search found, how relevant
+  each one was against the relevance line, which the answer cited, and a plain verdict
+  (answered from materials, not covered by materials, or not supported by them).
 - Lessons and tutor replies support Markdown formatting.
 - Reset a forgotten password by email.
 - See their mentor and upcoming mentoring sessions.
@@ -51,6 +54,28 @@ an AI tutor. See [DEPLOY.md](DEPLOY.md) to get running and
 - Admins and instructors grade written assessment answers the AI could not mark.
 - Admins assign mentors to learners and can revoke certificates. Mentors keep a
   profile, see their mentees' progress, and log sessions.
+
+## Offline demo
+
+For presentations without internet or cloud accounts:
+
+```bash
+cd frontend
+npm ci
+npm run demo
+```
+
+This builds the app in demo mode and runs it at http://localhost:3000 against a local
+stand-in for sign-in and the API (`frontend/e2e/mock-server.mjs`). A banner on every
+page says that the data and AI replies are sample ones; nothing is sent to Supabase,
+Gemini or a database. The login page has one-click sample accounts, and "Reset demo"
+restores the sample data. Use `npm run demo -- --rebuild` after changing the code.
+
+## Competition materials
+
+`docs/competition/` holds the assessment, architecture, AI, security, performance and
+business documents, the pitch and demo scripts, judges' Q&A, screenshots and the raw
+load-test output.
 
 ## Local setup
 

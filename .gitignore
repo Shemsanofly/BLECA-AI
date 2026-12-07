@@ -5,6 +5,7 @@
 # Dependencies and generated output
 **/node_modules/
 **/.next/
+**/.next-demo/
 **/__pycache__/
 **/*.py[cod]
 **/.pytest_cache/

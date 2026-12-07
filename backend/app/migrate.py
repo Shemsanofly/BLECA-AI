@@ -41,6 +41,10 @@ _ALREADY_APPLIED_CHECKS.update({
     "009_notifications": "select to_regclass('public.notifications') is not null",
     "010_ingestion_jobs": _COLUMN_CHECK.format(table="learning_materials", column="ingest_status"),
     "011_tutor_feedback": _COLUMN_CHECK.format(table="tutor_messages", column="feedback_helpful"),
+    "012_tutor_evidence": _COLUMN_CHECK.format(table="tutor_messages", column="evidence"),
+    "013_deleted_account_lookup": "select to_regclass('public.audit_log_deleted_accounts_idx') is not null",
+    "014_faster_cosine": """select exists (select 1 from pg_proc where proname = 'cosine_similarity'
+                            and prosrc like '%unnest(a, b)%')""",
 })
 # Convention for new migrations: write them so they are safe to run twice ("if not exists",
 # "create or replace"), and add a check above. Then a migration someone applied by hand

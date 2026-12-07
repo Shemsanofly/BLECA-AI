@@ -8,6 +8,7 @@ import { useT } from "@/lib/i18n";
 import { AuthShell } from "@/components/auth-shell";
 import { PasswordInput } from "@/components/password-input";
 import { Button, ErrorText, Field, Input } from "@/components/ui";
+import { DEMO, DEMO_ACCOUNTS, DEMO_PASSWORD } from "@/lib/demo";
 
 export default function Login() {
   const router = useRouter();
@@ -19,6 +20,10 @@ export default function Login() {
 
   async function submit(e: React.FormEvent) {
     e.preventDefault();
+    await signIn(email, password);
+  }
+
+  async function signIn(email: string, password: string) {
     setBusy(true); setErr("");
     const { error } = await sb().auth.signInWithPassword({ email, password });
     if (error) { setErr(error.message); setBusy(false); return; }
@@ -41,6 +46,18 @@ export default function Login() {
         <ErrorText msg={err} />
         <Button size="lg" className="w-full" loading={busy}>{t("login")}</Button>
       </form>
+      {DEMO && (
+        <div className="mt-6 border-t border-slate-200 pt-5">
+          <p className="mb-2 text-sm font-semibold text-slate-800">{t("demoAccounts")}</p>
+          <div className="grid gap-2 sm:grid-cols-3">
+            {DEMO_ACCOUNTS.map((a) => (
+              <Button key={a.email} type="button" variant="outline" disabled={busy} onClick={() => signIn(a.email, DEMO_PASSWORD)}>
+                {t(a.role === "learner" ? "roleLearner" : a.role === "mentor" ? "roleMentor" : "roleAdmin")}
+              </Button>
+            ))}
+          </div>
+        </div>
+      )}
     </AuthShell>
   );
 }

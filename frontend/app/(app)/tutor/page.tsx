@@ -1,16 +1,19 @@
 "use client";
-import { Suspense, useCallback, useEffect, useRef, useState } from "react";
+import { Suspense, useCallback, useEffect, useId, useRef, useState } from "react";
+import dynamic from "next/dynamic";
 import { usePathname, useRouter, useSearchParams } from "next/navigation";
 import { api, put, postStream, StreamUnavailableError } from "@/lib/api";
 import { useT } from "@/lib/i18n";
-import type { Course, TutorConversationDetail, TutorConversationSummary, TutorFeedback, TutorReply, TutorSource } from "@/lib/types";
+import type { Course, TutorConversationDetail, TutorConversationSummary, TutorEvidence, TutorFeedback, TutorReply, TutorSource } from "@/lib/types";
 import { ArrowRightIcon, BookIcon, ChatIcon, CheckIcon, ChevronDownIcon, ClipboardIcon, PlusIcon, SendIcon, SparklesIcon, StopIcon, ThumbDownIcon, ThumbUpIcon } from "@/components/icons";
 import { Markdown } from "@/components/markdown-lazy";
 import { Badge, Button, ErrorText, Select, Skeleton, Spinner, Textarea } from "@/components/ui";
 import { useConfirm } from "@/components/confirm";
+import { DEMO, DEMO_TUTOR_QUESTIONS } from "@/lib/demo";
 
 interface Msg {
   role: "user" | "assistant"; text: string; grounded?: boolean; exercise?: string | null; sources?: TutorSource[];
+  evidence?: TutorEvidence | null;
   /** The saved answer's id; answers without one (e.g. stopped) can't be rated. */
   id?: string | null; followUps?: string[]; helpful?: boolean | null; comment?: string | null;
   streaming?: boolean; stopped?: boolean;
@@ -107,6 +110,27 @@ function AnswerFooter({ badge, text, id, helpful, comment, onChange }: {
   );
 }
 
+// The evidence panel's code (and its strings) loads only when someone opens it.
+const EvidenceView = dynamic(() => import("@/components/evidence-view"), {
+  loading: () => <Skeleton className="h-24 w-full" />,
+});
+
+/** "How this answer was checked": the retrieval evidence behind an answer, on request. */
+function EvidenceTrail({ evidence }: { evidence: TutorEvidence }) {
+  const { t } = useT();
+  const [open, setOpen] = useState(false);
+  const panelId = useId();
+  return (
+    <div className="border-t border-slate-100 pt-2">
+      <button type="button" onClick={() => setOpen((o) => !o)} aria-expanded={open} aria-controls={panelId}
+        className="inline-flex min-h-[36px] items-center gap-1.5 rounded-lg px-1.5 text-xs font-semibold text-brand-700 hover:bg-brand-50">
+        <ChevronDownIcon size={14} className={`transition-transform ${open ? "rotate-180" : ""}`} />{t("howChecked")}
+      </button>
+      {open && <div id={panelId} className="mt-2 animate-fade-in rounded-xl border border-slate-200 bg-slate-50/60 p-3"><EvidenceView evidence={evidence} /></div>}
+    </div>
+  );
+}
+
 function Sources({ sources }: { sources: TutorSource[] }) {
   const { t } = useT();
   if (!sources.length) return null;
@@ -181,7 +205,7 @@ function Tutor() {
         setCourseId(d.course_id || "");
         setConvCourse(d.course_id ? { id: d.course_id, title: d.course_title || "" } : null);
         setMsgs(d.messages.map((m) => ({ role: m.role, text: m.content, grounded: m.grounded, exercise: m.practice_exercise, sources: m.sources,
-          id: m.role === "assistant" ? m.id : null, followUps: m.follow_ups || [], helpful: m.helpful ?? null, comment: m.feedback_comment ?? null })));
+          evidence: m.evidence ?? null, id: m.role === "assistant" ? m.id : null, followUps: m.follow_ups || [], helpful: m.helpful ?? null, comment: m.feedback_comment ?? null })));
       })
       .catch(() => { if (!cancelled) { setErr(t("chatNotFound")); router.replace(pathname, { scroll: false }); } })
       .finally(() => { if (!cancelled) setLoadingConv(false); });
@@ -254,7 +278,7 @@ function Tutor() {
       if (!r) throw new Error(t("tutorStreamIncomplete"));
       if (!current()) { loadHistory(); return; } // saved, but the learner has moved on
       const reply: Msg = { role: "assistant", text: r.answer, grounded: r.grounded, exercise: r.practice_exercise, sources: r.sources,
-        id: r.message_id, followUps: r.follow_ups || [], helpful: null, comment: null };
+        evidence: r.evidence ?? null, id: r.message_id, followUps: r.follow_ups || [], helpful: null, comment: null };
       setMsgs((m) => isStreaming(m[m.length - 1]) ? [...m.slice(0, -1), reply] : [...m, reply]);
       if (r.conversation_id && r.conversation_id !== convId) {
         setConvId(r.conversation_id);
@@ -312,7 +336,8 @@ function Tutor() {
   }
 
   const dateFmt = new Intl.DateTimeFormat(lang === "sw" ? "sw" : "en", { day: "numeric", month: "short" });
-  const suggestions = [t("tutorSuggest1"), t("tutorSuggest2"), t("tutorSuggest3")];
+  // In the offline demo, suggest the questions that have scripted replies.
+  const suggestions = DEMO ? DEMO_TUTOR_QUESTIONS : [t("tutorSuggest1"), t("tutorSuggest2"), t("tutorSuggest3")];
   const scopeHasCourse = !courseId || courses.some((c) => c.id === courseId);
 
   const historyList = (
@@ -431,6 +456,7 @@ function Tutor() {
                     </div>
                   )}
                   <Sources sources={m.sources || []} />
+                  {m.evidence && <EvidenceTrail evidence={m.evidence} />}
                 </>)}
                 {/* Suggested next questions, under the latest answer only. */}
                 {i === msgs.length - 1 && !busy && !m.streaming && !m.stopped && !!m.followUps?.length && (

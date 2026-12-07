@@ -37,9 +37,41 @@ def _summaries(db, attempts: list[dict]) -> list[dict]:
              "needs_review": bool(a.get("needs_review"))} for a in attempts]
 
 
-def list_attempts(status: str = "pending", limit: int = 50) -> list[dict]:
+def reviewable_assessment_ids(user_id: str, roles) -> list[str] | None:
+    """Assessments whose attempts this person may review: None means all (admins).
+
+    Instructors review quizzes of courses they created or teach. Placement assessments
+    belong to no course, so only admins review them.
+    """
+    if "admin" in roles:
+        return None
+    db = get_db()
+    owned = {r["id"] for r in db.table("courses").select("id").eq("created_by", user_id).execute().data}
+    taught = {r["course_id"] for r in db.table("course_instructors").select("course_id")
+              .eq("instructor_id", user_id).execute().data}
+    courses = sorted(owned | taught)
+    if not courses:
+        return []
+    return [r["id"] for r in db.table("assessments").select("id").in_("course_id", courses).execute().data]
+
+
+def ensure_can_review(user_id: str, roles, attempt_id: str) -> None:
+    """404 unless this person may review the attempt (others' attempts look missing)."""
+    allowed = reviewable_assessment_ids(user_id, roles)
+    if allowed is None:
+        return
+    if _attempt(get_db(), attempt_id)["assessment_id"] not in set(allowed):
+        raise HTTPException(404, "Attempt not found.")
+
+
+def list_attempts(status: str = "pending", limit: int = 50, assessment_ids: list[str] | None = None) -> list[dict]:
+    """Submitted attempts to review. assessment_ids limits them (see reviewable_assessment_ids)."""
+    if assessment_ids is not None and not assessment_ids:
+        return []
     db = get_db()
     query = db.table("assessment_attempts").select("*").not_.is_("submitted_at", "null")
+    if assessment_ids is not None:
+        query = query.in_("assessment_id", assessment_ids)
     if status == "pending":
         rows = query.eq("needs_review", True).order("submitted_at").limit(limit).execute().data
     else:
