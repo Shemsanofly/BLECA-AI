@@ -1,0 +1,8 @@
+Lighthouse (e2e/lighthouse.spec.ts, local production build, mock API), 2026-12-07:
+landing page: score 1, LCP 633 ms, TBT 1 ms, CLS 0
+log in: score 1, LCP 618 ms, TBT 0 ms, CLS 0
+certificate check: score 1, LCP 684 ms, TBT 9 ms, CLS 0
+dashboard: score 1, LCP 1078 ms, TBT 20 ms, CLS 0.001
+course lesson: score 1, LCP 1233 ms, TBT 39 ms, CLS 0
+AI tutor: score 0.99, LCP 1006 ms, TBT 105 ms, CLS 0.017
+Playwright: 78 passed (desktop, mobile, lighthouse projects)

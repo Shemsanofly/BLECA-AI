@@ -56,6 +56,10 @@ Notes on recent migrations:
 - `009_notifications.sql`: in-app notifications and each person's email preference.
 - `012_tutor_evidence.sql`: stores each tutor answer's evidence trail (retrieved excerpts, relevance,
   threshold, citations, verdict). Answers given before it have no trail.
+- `013_deleted_account_lookup.sql`: an index so sign-in can refuse a deleted account's
+  still-valid token quickly.
+- `014_faster_cosine.sql`: replaces `cosine_similarity` with a version that gives the same
+  results about twice as fast. No data changes.
 
 New migrations should be safe to run twice (`if not exists`, `create or replace`) and
 add a check to `_ALREADY_APPLIED_CHECKS` in `backend/app/migrate.py`.

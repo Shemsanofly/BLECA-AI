@@ -138,6 +138,23 @@ def test_tutor_citations_round_trip_through_uuid_arrays(pg):
     assert tutor_service.list_conversations(learner) == []
 
 
+def test_cosine_similarity_matches_the_definition(pg):
+    import math
+    import psycopg
+    from app import migrate
+    cases = [([1, 0, 0], [1, 0, 0], 1.0), ([1, 0], [0, 1], 0.0), ([1, 2, 3], [-1, -2, -3], -1.0),
+             ([0, 0], [1, 1], 0.0), ([1, 2, 3], [1, 2], 1.0),  # only shared positions count
+             ([0.3, -1.2, 2.5, 0.0], [1.1, 0.4, -0.7, 2.0], None)]
+    with psycopg.connect(migrate.psycopg_url(pg["url"])) as conn:
+        for a, b, expected in cases:
+            got = conn.execute("select cosine_similarity(%s::float8[], %s::float8[])", (a, b)).fetchone()[0]
+            if expected is None:
+                dot = sum(x * y for x, y in zip(a, b))
+                expected = dot / math.sqrt(sum(x * x for x in a) * sum(y * y for y in b))
+            assert got == pytest.approx(expected, abs=1e-12), (a, b)
+        assert conn.execute("select cosine_similarity(null, array[1]::float8[])").fetchone()[0] is None
+
+
 # ---------- course editing (unique positions, cascades) ----------
 
 def test_reorder_respects_unique_positions_and_delete_cascades(pg):

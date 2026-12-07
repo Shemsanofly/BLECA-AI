@@ -1,0 +1,85 @@
+target http://127.0.0.1:8077  users=20  endpoints=['health', 'health_ready', 'me', 'courses', 'course_detail', 'learner_profile', 'roadmap', 'notifications', 'results', 'certificates', 'tutor_history']  duration=25.0s/level
+
+=== concurrency 1  (25.1s) ===
+endpoint           reqs      rps    p50ms    p95ms    p99ms    maxms   err%
+health               74      3.0      1.8      2.7      5.1      5.1   0.00
+health_ready         59      2.4      6.6      8.4      8.9      8.9   0.00
+me                  131      5.2      3.8      4.8      6.6    105.4   0.00
+courses             218      8.7      4.9      6.5      7.7     26.8   0.00
+course_detail       145      5.8     19.0     25.4     29.5     32.4   0.00
+learner_profile     222      8.9     73.8     91.6    116.4    139.8   0.00
+roadmap             139      5.5      7.8      9.8     17.2     33.8   0.00
+notifications       228      9.1      5.8      7.4      9.3     43.3   0.00
+results              74      3.0      4.4      6.4     10.6     10.6   0.00
+certificates         68      2.7      5.8      7.3     27.1     27.1   0.00
+tutor_history        78      3.1      4.2      5.5      7.2      7.2   0.00
+ALL                1436     57.3      5.9     78.6     90.6    139.8   0.00
+
+=== concurrency 10  (25.2s) ===
+endpoint           reqs      rps    p50ms    p95ms    p99ms    maxms   err%
+health              206      8.2      5.5     12.2     16.9     18.7   0.00
+health_ready        194      7.7     16.2     34.3     43.5     43.7   0.00
+me                  399     15.8     11.6     30.6     48.8     65.2   0.00
+courses             549     21.8     14.1     40.3     54.6    292.5   0.00
+course_detail       406     16.1     52.5    152.2    176.8    196.2   0.00
+learner_profile     596     23.7    203.9    570.2    626.3    666.7   0.00
+roadmap             405     16.1     21.1     55.2     66.7    135.5   0.00
+notifications       575     22.8     16.7     47.8     62.6    107.8   0.00
+results             199      7.9     11.4     33.6     35.8     42.7   0.00
+certificates        195      7.7     17.6     48.5     58.3     92.4   0.00
+tutor_history       218      8.7     11.3     30.8     33.3     46.5   0.00
+ALL                3942    156.5     20.2    392.4    553.4    666.7   0.00
+
+=== concurrency 25  (25.4s) ===
+endpoint           reqs      rps    p50ms    p95ms    p99ms    maxms   err%
+health              225      8.9     12.4     43.5     69.5    116.5   0.00
+health_ready        233      9.2     26.1    321.4    385.0    482.9   0.00
+me                  440     17.3     23.0     80.6    154.7    202.1   0.00
+courses             645     25.4     31.4    311.0    389.2    436.8   0.00
+course_detail       440     17.3     82.9    420.6    482.2    657.8   0.00
+learner_profile     634     25.0    314.3    924.6   1063.5   1265.8   0.00
+roadmap             430     17.0     35.1    301.5    369.1    505.7   0.00
+notifications       618     24.4     32.5    322.5    393.1    486.2   0.00
+results             195      7.7     26.4    336.8    473.0    484.9   0.00
+certificates        208      8.2     34.9    335.7    392.0    468.2   0.00
+tutor_history       242      9.5     22.7    267.0    366.4    383.9   0.00
+ALL                4310    169.9     53.0    640.5    878.9   1265.8   0.00
+
+=== concurrency 50  (25.3s) ===
+endpoint           reqs      rps    p50ms    p95ms    p99ms    maxms   err%
+health              254     10.0     19.1     76.6    140.3    210.5   0.00
+health_ready        266     10.5     42.3    661.6    893.6    958.8   0.00
+me                  462     18.3     37.4    119.6    215.1    274.6   0.00
+courses             709     28.1     50.7    768.7    900.1   1059.5   0.00
+course_detail       448     17.7    140.7    858.1   1041.9   1124.6   0.00
+learner_profile     658     26.0    470.9   1440.7   1632.0   1696.4   0.00
+roadmap             496     19.6     62.2    779.3    968.9   1009.4   0.00
+notifications       661     26.2     55.3    757.8    916.4    972.6   0.00
+results             207      8.2     47.3    760.9    948.8    975.0   0.00
+certificates        218      8.6     54.1    773.4    964.4    977.2   0.00
+tutor_history       246      9.7     45.7    795.9    964.5    995.9   0.00
+ALL                4625    183.0     73.5    954.9   1385.8   1696.4   0.00
+
+=== concurrency 100  (25.7s) ===
+endpoint           reqs      rps    p50ms    p95ms    p99ms    maxms   err%
+health              156      6.1    265.0   2619.4   4740.3   4936.4   0.00
+health_ready        160      6.2    470.5   2114.8   4160.0   5267.5   0.00
+me                  321     12.5    399.9   2558.2   3971.9   5105.9   0.00
+courses             440     17.1    587.2   2530.4   3884.0   5519.0   0.00
+course_detail       292     11.3    681.0   2380.3   3174.9   5317.0   0.34
+learner_profile     423     16.4   1087.0   2628.9   4236.9   5567.5   0.00
+roadmap             294     11.4    558.3   2296.6   3887.9   5468.9   0.00
+notifications       437     17.0    535.4   2394.6   3696.9   5067.7   0.00
+results             126      4.9    649.4   2210.0   3630.3   5839.1   0.00
+certificates        145      5.6    508.6   1779.4   4557.2   4978.3   0.00
+tutor_history       176      6.8    541.5   2010.4   3732.3   4557.7   0.00
+ALL                2970    115.4    620.3   2416.0   3986.5   5839.1   0.03
+non-2xx/3xx outcomes: {'ReadError': 1}
+
+=== summary (all endpoints) ===
+ conc    reqs      rps    p50ms    p95ms    p99ms   err%
+    1    1436     57.3      5.9     78.6     90.6   0.00
+   10    3942    156.5     20.2    392.4    553.4   0.00
+   25    4310    169.9     53.0    640.5    878.9   0.00
+   50    4625    183.0     73.5    954.9   1385.8   0.00
+  100    2970    115.4    620.3   2416.0   3986.5   0.03

@@ -1,4 +1,5 @@
 from contextlib import contextmanager
+import copy
 from functools import lru_cache
 from dataclasses import dataclass
 import json
@@ -21,6 +22,14 @@ class Database:
         self.engine = engine
         self.metadata = MetaData()
         self._storage_client = None
+        self._foreign_keys: dict[str, list[dict[str, Any]]] = {}
+
+    def foreign_keys(self, name: str) -> list[dict[str, Any]]:
+        """Foreign keys of a table, read from the catalogue once per process (the schema only
+        changes through migrations, which run before the app starts)."""
+        if name not in self._foreign_keys:
+            self._foreign_keys[name] = inspect(self.engine).get_foreign_keys(name)
+        return self._foreign_keys[name]
 
     def _table(self, name: str) -> SQLTable:
         if not re.fullmatch(r"[a-z_][a-z0-9_]*", name):
@@ -240,22 +249,24 @@ class TableQuery:
 
     def _load_rows(self, table: SQLTable, projection: str, filters=None,
                    orderings=None, row_limit=None,
-                   connection: Connection | None = None) -> list[dict[str, Any]]:
+                   connection: Connection | None = None, key: str | None = None) -> list[dict[str, Any]]:
+        """Rows of `table` with nested relations. Each relation is loaded with one query for
+        all parent rows (not one per row). `key` is a column the caller needs to group the
+        rows by; it is returned even when the projection leaves it out."""
         fields, relations = _split_projection(projection)
         select_all = not fields or "*" in fields
         columns = list(table.c) if select_all else [table.c[name] for name in fields if name in table.c]
         hidden_columns = set()
         relation_specs = []
-        inspector = inspect(self.database.engine) if relations else None
         for relation, sub_projection in relations:
             related = self.database._table(relation)
-            foreign_keys = inspector.get_foreign_keys(table.name)
-            forward = next((fk for fk in foreign_keys if fk["referred_table"] == relation), None)
+            forward = next((fk for fk in self.database.foreign_keys(table.name)
+                            if fk["referred_table"] == relation), None)
             reverse = None
             if forward:
                 join_column = forward["constrained_columns"][0]
             else:
-                reverse = next((fk for fk in inspector.get_foreign_keys(relation)
+                reverse = next((fk for fk in self.database.foreign_keys(relation)
                                 if fk["referred_table"] == table.name), None)
                 if not reverse:
                     raise ValueError(f"No foreign key relates {table.name} to {relation}")
@@ -264,6 +275,9 @@ class TableQuery:
                 columns.append(table.c[join_column])
                 hidden_columns.add(join_column)
             relation_specs.append((relation, sub_projection, related, forward, reverse))
+        if key is not None and not select_all and key not in fields and key not in hidden_columns:
+            columns.append(table.c[key])
+        hidden_columns.discard(key)  # the caller strips it after grouping
         statement = select(*columns).select_from(table)
         if filters:
             from sqlalchemy import and_
@@ -277,21 +291,26 @@ class TableQuery:
         if relation_specs and rows:
             for relation, sub_projection, related, forward, reverse in relation_specs:
                 if forward:
-                    for row in rows:
-                        local = row.get(forward["constrained_columns"][0])
-                        sub_filters = [related.c[forward["referred_columns"][0]] == local]
-                        result = (self._load_rows(related, sub_projection, sub_filters, connection=connection)
-                                  if local is not None else [])
-                        row[relation] = result[0] if result else None
-                    continue
-                parent_column = reverse["referred_columns"][0]
-                child_column = reverse["constrained_columns"][0]
+                    local_column, remote_column = forward["constrained_columns"][0], forward["referred_columns"][0]
+                else:
+                    local_column, remote_column = reverse["referred_columns"][0], reverse["constrained_columns"][0]
+                values = list(dict.fromkeys(row.get(local_column) for row in rows if row.get(local_column) is not None))
+                children = (self._load_rows(related, sub_projection, [related.c[remote_column].in_(values)],
+                                            connection=connection, key=remote_column) if values else [])
+                sub_fields, _ = _split_projection(sub_projection)
+                strip = bool(sub_fields) and "*" not in sub_fields and remote_column not in sub_fields
+                grouped: dict[Any, list[dict[str, Any]]] = {}
+                for child in children:
+                    group = child[remote_column] if not strip else child.pop(remote_column)
+                    grouped.setdefault(group, []).append(child)
+                used: set[Any] = set()
                 for row in rows:
-                    parent_value = row.get(parent_column)
-                    sub_filters = [related.c[child_column] == parent_value]
-                    row[relation] = (self._load_rows(related, sub_projection, sub_filters,
-                                                     connection=connection)
-                                     if parent_value is not None else [])
+                    group = row.get(local_column)
+                    matches = grouped.get(group, [])
+                    if group in used:  # several rows point at the same record: give each its own copy
+                        matches = copy.deepcopy(matches)
+                    used.add(group)
+                    row[relation] = (matches[0] if matches else None) if forward else list(matches)
         for row in rows:
             for column in hidden_columns:
                 row.pop(column, None)
