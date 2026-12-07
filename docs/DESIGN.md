@@ -52,6 +52,17 @@ keep at least 4.5:1 contrast on dark cards.
 - `PasswordInput showStrength` (`components/password-input.tsx`): show/hide toggle and a strength meter.
 - `CourseCover` (`components/course-cover.tsx`): a generated cover per course, stable for a given title.
 - `Reveal` (`components/reveal.tsx`): fade-up on scroll for marketing sections only.
+- `EvidenceView` (`components/evidence-view.tsx`): the tutor's evidence trail. A one-line verdict,
+  then one row per retrieved excerpt: rank, material and page, relevance as a number and a bar, and
+  a text label (Cited / Not cited / Below the line). The bar is `brand-600` above the threshold and
+  `slate-300` below it, with a `sun-500` marker at the threshold, so colour is never the only signal.
+  The tutor loads it on demand under a "How this answer was checked" disclosure (`aria-expanded`).
+- `EvidenceExplainer` (`components/evidence-explainer.tsx`): the home page's sample version, a tab
+  list (arrow keys move between tabs) over three sample questions, labelled as sample data.
+- `DemoBanner` (`components/demo-banner.tsx`): shown only in offline demo builds
+  (`NEXT_PUBLIC_DEMO_MODE=1`). A marigold bar on every page saying that data and AI replies are
+  sample ones, with "Reset demo". It sets `--demo-banner` to its height, and fixed or sticky
+  elements offset themselves by `var(--demo-banner, 0px)`.
 
 ## Layout
 
@@ -59,6 +70,9 @@ keep at least 4.5:1 contrast on dark cards.
   Manage, by role), a top bar with notifications, and bottom tabs plus an account sheet on phones
   and tablets.
 - Sign-in screens: form on the left, a quiet brand panel on wide screens.
+- Home page copy lives in `frontend/lib/landing-content.ts` (English) and `landing-content-sw.ts`
+  (Kiswahili, loaded on demand) to keep the page within its 135 kB JavaScript budget. The team
+  section renders only from `frontend/lib/team.ts`; add real people there, never placeholders.
 
 ## Motion and accessibility
 
