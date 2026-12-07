@@ -23,7 +23,7 @@ Rules:
 |---|---|---|
 | LLM + embeddings | Google AI Studio API key (Gemini) | Confirm current model names in Google's docs; set in `.env` |
 | Python SDK | `google-genai` | Already in requirements |
-| Vector search | Supabase `pgvector` | Enabled by the schema; run migrations `001` through `005` in order (`003_demo_seed.sql` is demo data) |
+| Vector search | PostgreSQL (no extension) | Embeddings are stored as `double precision[]` and ranked by the SQL function `cosine_similarity` (exact search). `python -m app.migrate` creates it. pgvector with an approximate index is the planned next step for large material sets |
 | Validation | Pydantic | Schemas in `app/schemas/agents.py` |
 | PDF text | `pypdf` | For uploaded materials; scanned PDFs need OCR later |
 | API testing | Swagger UI (`/docs`) or Postman/Bruno | Use real Supabase access tokens |
