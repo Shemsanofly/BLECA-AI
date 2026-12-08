@@ -200,6 +200,7 @@ const en = {
   attentionTitle: "Waiting for you",
   statUnhelpful: "Answers rated not helpful",
   nothingWaiting: "Nothing is waiting for you right now.",
+  roadmapStep: "Roadmap step {n}",
   youAreHere: "You are here",
   signupSubtitle: "One account for your roadmap, lessons, the AI tutor and certificates.",
   loginSubtitle: "Sign in to pick up where you left off.",

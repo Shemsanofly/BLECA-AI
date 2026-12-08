@@ -200,6 +200,7 @@ const sw: Dictionary = {
   attentionTitle: "Yanayokusubiri",
   statUnhelpful: "Majibu yaliyoonekana hayasaidii",
   nothingWaiting: "Hakuna kinachokusubiri kwa sasa.",
+  roadmapStep: "Hatua ya {n} kwenye ramani",
   youAreHere: "Uko hapa",
   signupSubtitle: "Akaunti moja kwa ramani yako, masomo, Mkufunzi wa AI na vyeti.",
   loginSubtitle: "Ingia uendelee ulipoishia.",
