@@ -21,10 +21,10 @@ How to use these answers:
 6. Technical architecture and scalability (Q35 to Q41)
 7. Performance (Q42 to Q45)
 8. Kiswahili and accessibility (Q46 to Q50)
-9. Business model and sustainability (Q51 to Q56)
-10. Impact and SDGs (Q57 to Q60)
-11. Team and execution (Q61 to Q65)
-12. Competition and demo (Q66 to Q70)
+9. Business model and sustainability (Q51 to Q57)
+10. Impact and SDGs (Q58 to Q61)
+11. Team and execution (Q62 to Q66)
+12. Competition and demo (Q67 to Q71)
 
 ---
 
@@ -426,17 +426,55 @@ per learner.
 
 **Q54. Who are your competitors?**
 
-General AI chatbots, global online course platforms, and learning management systems used by
-training providers. Our difference is the combination: answers limited to a course's own
-materials with visible evidence, the loop back to instructors, and English and Kiswahili on a
-phone. [TEAM: name specific competitors you have studied, if any.]
+General AI chatbots, tools that answer from your own documents, and learning platforms. Our
+difference is the combination: a tutor limited to a course's own materials with visible
+evidence, the loop back to instructors, a roadmap, mentors and verifiable certificates, in
+English and Kiswahili on a phone. Don't claim we are the only AI that cites its sources:
+NotebookLM and others do.
 
-**Q55. Is it open source?**
+If asked for names:
+
+- **ChatGPT and Google Gemini** (study and guided-learning modes): free or cheap, already on
+  learners' phones, good in Kiswahili. They answer from the whole internet, not from a course,
+  and no teacher sees what the learner asked. This is the biggest real threat; Q4 covers it.
+- **Google NotebookLM**: answers only from documents you upload, with citations. The closest
+  match to our evidence trail, but a personal tool, not a course: no placement, roadmap,
+  quizzes, mentors or certificates, and no view for staff.
+- **Khanmigo (Khan Academy)**: an AI tutor inside Khan Academy's own lessons, mostly school
+  level. A training provider can't run its own courses through it.
+- **Coursera, Udemy, edX**: large global catalogues and recognised certificates, built for a
+  global audience and priced for global markets.
+- **ALX Africa, Moringa School**: strong African tech-training brands with cohorts and job
+  links. People-run programmes rather than AI-grounded self-study.
+- **Shule Direct**: trusted Tanzanian e-learning, focused on secondary-school content rather
+  than adult tech skills.
+- **Moodle, Google Classroom**: what training centres already use to host courses. No grounded
+  tutor and no loop from learners' questions back to staff. BLECA AI could sit alongside them.
+- **Twiga**: a WhatsApp teaching assistant for teachers in Tanzania. See Q55.
+
+[TEAM: these descriptions are from general knowledge as of December 2026. Check each against
+the product's current website before naming it to judges.]
+
+**Q55. How do you compare with a WhatsApp assistant like Twiga?**
+
+Twiga helps teachers in Tanzania on WhatsApp: it answers subject questions, finds content in
+their textbooks and creates exercises. It serves teachers and school textbooks; we serve
+learners building tech skills and the training providers who run their courses, so we are
+closer to complements than rivals. WhatsApp's reach is a real advantage: nothing to install,
+little data, already familiar. But a chat thread can't hold a whole course: progress, a
+roadmap, quizzes, mentors, verifiable certificates, and staff tools such as the list of
+questions the material couldn't answer. A WhatsApp channel for the tutor is a possible next
+step, but it does not exist today; don't present it as a feature.
+
+[TEAM: this description comes from Twiga's own greeting message. Check its current features
+before naming it.]
+
+**Q56. Is it open source?**
 
 The repository is public on GitHub. It does not yet have a licence file, so it is not formally
 open source. [TEAM: decide and state the licence.]
 
-**Q56. How will you keep going after the competition?**
+**Q57. How will you keep going after the competition?**
 
 [TEAM: state your plan and any funding or partners you actually have.] Our next steps are
 technical (measure the tutor, native Kiswahili review, scaling work) and a first pilot to test
@@ -446,20 +484,20 @@ both impact and willingness to pay.
 
 ## 10. Impact and SDGs
 
-**Q57. What impact have you had so far?**
+**Q58. What impact have you had so far?**
 
 None measured yet. We have a working, tested product but no pilot, no real users and no
 learning-outcome data. [TEAM: add pilot/partner facts if any exist.] We'd rather say that than
 show numbers we can't back up.
 
-**Q58. Which SDGs does this address?**
+**Q59. Which SDGs does this address?**
 
 Mainly SDG 4, quality education, and in particular target 4.4: more young people and adults
 with skills for work. Also SDG 8, decent work, target 8.6 on young people not in education,
 employment or training, and SDG 10, reduced inequalities, through learning in Kiswahili on a
 phone. These are aims, not achieved results.
 
-**Q59. How will you measure impact?**
+**Q60. How will you measure impact?**
 
 The platform already records, as totals without names: how often tutor answers are grounded,
 helpful and not-helpful ratings, weekly enrolments and completions, the share of learners who
@@ -467,7 +505,7 @@ finish each lesson, quiz pass rates and certificates issued. In a pilot we would
 before and after each course, a comparison group if the partner agrees, and follow-up on
 employment or further study. [TEAM: name a partner who could help with evaluation, if any.]
 
-**Q60. Could BLECA AI cause harm?**
+**Q61. Could BLECA AI cause harm?**
 
 It could, if learners trusted a wrong answer, if AI grading were unfair, or if data were
 misused. Our design response is to show evidence, label general guidance, keep people in the
@@ -479,26 +517,26 @@ feedback.
 
 ## 11. Team and execution
 
-**Q61. Who is on the team?**
+**Q62. Who is on the team?**
 
 [TEAM: supply names, roles and relevant experience.] BLECA AI is a product of BLECA SMARTLABS.
 [TEAM: one line about the organisation.]
 
-**Q62. How was it built? Did you use AI tools?**
+**Q63. How was it built? Did you use AI tools?**
 
 [TEAM: answer in your own words, including who reviewed the code and made the product
 decisions.] For the record, the public git history shows that most commits were written with an
 AI coding assistant and are marked as co-authored. Every change runs the same automated tests
 and CI checks.
 
-**Q63. What did you build most recently?**
+**Q64. What did you build most recently?**
 
 [TEAM: confirm which work falls within the competition period.] The most recent work added the
 evidence trail, the offline demo mode, a rebuilt home page, the data-layer speed-up and several
 security fixes, each with tests. The commit history on the branch `claude/sweet-mccarthy-zaqhiz`
 shows each change.
 
-**Q64. What will you do in the next six months?**
+**Q65. What will you do in the next six months?**
 
 [TEAM: add dates and owners.] In order: measure the tutor with a real question set; get the
 Kiswahili reviewed by native speakers; close the open security items, especially shared rate
@@ -506,7 +544,7 @@ limits and an AI spending cap; move search to an approximate index; and run a fi
 Planned features after that are grouping uncovered questions by topic, reading scanned PDFs,
 and AI mentor suggestions.
 
-**Q65. What is your biggest risk?**
+**Q66. What is your biggest risk?**
 
 That we haven't yet tested the product with real learners, so we don't know if it changes
 learning outcomes or if institutions will pay. A second risk is content: the tutor is only as
@@ -517,32 +555,32 @@ measured. A pilot addresses all three.
 
 ## 12. Competition and demo
 
-**Q66. Was the demo using live AI?**
+**Q67. Was the demo using live AI?**
 
 No. It was our offline demo mode: synthetic data and pre-written AI replies, so it doesn't
 depend on the venue's internet. A banner on every page says so. The real system uses Google
 Gemini and the course's own approved materials; the same web app code renders both.
 
-**Q67. What would happen if I typed my own question in the demo?**
+**Q68. What would happen if I typed my own question in the demo?**
 
 The demo has three pre-written replies, chosen by words in the question: one about lists, one
 about blockchain, and a default about variables. Any other question gets the variables answer.
 [TEAM: offer a live staging demo only if one exists and has been tested.]
 
-**Q68. Can we try it ourselves?**
+**Q69. Can we try it ourselves?**
 
 Yes. The repository is public. From the `frontend` folder, run `npm ci` and `npm run demo`,
 then open http://localhost:3000 and use the one-click sample accounts on the login page. It
 needs Node.js 20, and once installed it runs without any cloud services. [TEAM: add a hosted demo link, if any.]
 
-**Q69. Where is the evidence for your numbers?**
+**Q70. Where is the evidence for your numbers?**
 
 Load-test output is in `docs/competition/evidence/loadtest/`, Lighthouse results in
 `docs/competition/evidence/lighthouse_2026-12-07.txt`, and screenshots in
 `docs/competition/screenshots/`. The test counts come from the CI runs. The test conditions
 (one 4-core machine, synthetic data, no AI calls) are written alongside the numbers.
 
-**Q70. Were the screenshots real users?**
+**Q71. Were the screenshots real users?**
 
 No. All screenshots use synthetic test data, including names such as "Amina Juma", the courses,
 and the counts and ratings on the staff page. The tutor answers and scores in them are
