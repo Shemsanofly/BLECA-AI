@@ -8,6 +8,7 @@ import { useT } from "@/lib/i18n";
 import { AuthShell } from "@/components/auth-shell";
 import { PasswordInput } from "@/components/password-input";
 import { Button, ErrorText, Field, Input } from "@/components/ui";
+import { ChatIcon, ShieldIcon, UserIcon } from "@/components/icons";
 import { DEMO, DEMO_ACCOUNTS, DEMO_PASSWORD } from "@/lib/demo";
 
 export default function Login() {
@@ -33,7 +34,7 @@ export default function Login() {
   }
 
   return (
-    <AuthShell title={t("loginTitle")}
+    <AuthShell title={t("loginTitle")} subtitle={t("loginSubtitle")}
       footer={<>{t("noAccount")} <Link className="font-semibold text-brand-700 hover:underline" href="/signup">{t("signup")}</Link></>}>
       <form onSubmit={submit} className="space-y-4">
         <Field label={t("email")}><Input type="email" autoComplete="email" required value={email} onChange={(e) => setEmail(e.target.value)} /></Field>
@@ -47,14 +48,18 @@ export default function Login() {
         <Button size="lg" className="w-full" loading={busy}>{t("login")}</Button>
       </form>
       {DEMO && (
-        <div className="mt-6 border-t border-slate-200 pt-5">
-          <p className="mb-2 text-sm font-semibold text-slate-800">{t("demoAccounts")}</p>
-          <div className="grid gap-2 sm:grid-cols-3">
-            {DEMO_ACCOUNTS.map((a) => (
-              <Button key={a.email} type="button" variant="outline" disabled={busy} onClick={() => signIn(a.email, DEMO_PASSWORD)}>
-                {t(a.role === "learner" ? "roleLearner" : a.role === "mentor" ? "roleMentor" : "roleAdmin")}
-              </Button>
-            ))}
+        <div className="mt-6 rounded-xl border border-dashed border-slate-300 bg-slate-50 p-4">
+          <p className="text-sm font-semibold text-slate-800">{t("demoAccounts")}</p>
+          <div className="mt-3 grid gap-2 sm:grid-cols-3">
+            {DEMO_ACCOUNTS.map((a) => {
+              const Icon = a.role === "learner" ? UserIcon : a.role === "mentor" ? ChatIcon : ShieldIcon;
+              return (
+                <Button key={a.email} type="button" variant="outline" className="px-2 sm:flex-col sm:gap-1.5 sm:py-3" disabled={busy} onClick={() => signIn(a.email, DEMO_PASSWORD)}>
+                  <Icon size={18} className="text-brand-700" />
+                  {t(a.role === "learner" ? "roleLearner" : a.role === "mentor" ? "roleMentor" : "roleAdmin")}
+                </Button>
+              );
+            })}
           </div>
         </div>
       )}

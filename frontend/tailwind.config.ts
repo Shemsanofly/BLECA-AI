@@ -45,6 +45,8 @@ const config: Config = {
         pop: { "0%": { transform: "scale(0.6)", opacity: "0" }, "60%": { transform: "scale(1.12)", opacity: "1" }, "100%": { transform: "scale(1)" } },
         shimmer: { from: { backgroundPosition: "200% 0" }, to: { backgroundPosition: "-200% 0" } },
         "draw-line": { from: { strokeDashoffset: "var(--len, 1000)" }, to: { strokeDashoffset: "0" } },
+        // Uncovers an element from the bottom up, like a route being climbed.
+        "reveal-up": { from: { clipPath: "inset(100% 0 0 0)" }, to: { clipPath: "inset(0 0 0 0)" } },
         float: { "0%, 100%": { transform: "translateY(0)" }, "50%": { transform: "translateY(-6px)" } },
         // Each confetti piece sets --dx (sideways drift) and --spin through inline style.
         "confetti-fall": {
@@ -61,6 +63,7 @@ const config: Config = {
         pop: "pop 0.35s ease-out both",
         shimmer: "shimmer 1.6s linear infinite",
         "draw-line": "draw-line 1.6s cubic-bezier(0.4, 0, 0.2, 1) 0.2s both",
+        "reveal-up": "reveal-up 1.1s cubic-bezier(0.4, 0, 0.2, 1) 0.15s both",
         float: "float 6s ease-in-out infinite",
         "confetti-fall": "confetti-fall var(--duration) cubic-bezier(0.25, 0.6, 0.45, 1) var(--delay) both",
       },

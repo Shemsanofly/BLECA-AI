@@ -29,7 +29,7 @@ export default function Signup() {
   }
 
   return (
-    <AuthShell title={t("signupTitle")}
+    <AuthShell variant="signup" title={t("signupTitle")} subtitle={t("signupSubtitle")}
       footer={<>{t("haveAccount")} <Link className="font-semibold text-brand-700 hover:underline" href="/login">{t("login")}</Link></>}>
       {info ? <Alert tone="success">{info}</Alert> : (
         <form onSubmit={submit} className="space-y-4">
