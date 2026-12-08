@@ -63,6 +63,12 @@ keep at least 4.5:1 contrast on dark cards.
   (`NEXT_PUBLIC_DEMO_MODE=1`). A marigold bar on every page saying that data and AI replies are
   sample ones, with "Reset demo". It sets `--demo-banner` to its height, and fixed or sticky
   elements offset themselves by `var(--demo-banner, 0px)`.
+- `LearningRoute` (`components/learning-route.tsx`): the logo's route drawn large, for dark
+  panels. Stops are listed top to bottom with the certificate (a marigold sun) at the top; the
+  line is marigold up to the stop marked "here". Each stop's state is also given in text ("You are
+  here", or a screen-reader note for done and locked), so the dots are never the only signal. Used
+  in the sign-up and log-in brand panel (`decorative`) and in the learner dashboard's top panel
+  (`compact`, with links).
 
 ## Layout
 
