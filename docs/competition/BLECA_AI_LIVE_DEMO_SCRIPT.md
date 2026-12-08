@@ -112,9 +112,10 @@ question in turn.
 
 **On screen:** "Welcome, Amina".
 
-"Amina's dashboard shows the course she's on, Python for Beginners, one of three lessons
-done, and her learning journey: profile, skills assessment, AI roadmap, enrolment, and now
-the tutor."
+"Amina's dashboard puts the next thing to do first: Python for Beginners, one of three lessons
+done, with Continue. On the right is her learning journey, drawn as a route: profile, skills
+assessment and AI roadmap are done, she is enrolled in courses, and the certificate waits at
+the top."
 
 ### 1:15 to 1:30: Roadmap
 

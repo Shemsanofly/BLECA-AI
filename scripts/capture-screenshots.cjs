@@ -36,10 +36,16 @@ async function login(p, who) {
     await p.screenshot({ path: `${OUT}${name}-05-roadmap.png` });
     await ctx.close();
   }
-  // staff view of unanswered questions, desktop only
-  const ctx = await b.newContext({ viewport: { width: 1440, height: 900 }, deviceScaleFactor: 2 });
+  // desktop only: staff views, then the sign-up page
+  await fetch('http://localhost:54321/__reset', { method: 'POST' });
+  const ctx = await b.newContext({ viewport: { width: 1440, height: 900 }, deviceScaleFactor: 2, reducedMotion: 'reduce' });
   const p = await ctx.newPage();
+  await p.goto(B + '/signup'); await p.waitForLoadState('networkidle');
+  await p.screenshot({ path: `${OUT}desktop-07-signup.png` });
   await login(p, 'admin');
+  await p.goto(B + '/dashboard'); await p.waitForLoadState('networkidle');
+  await p.getByText('Answers rated not helpful').waitFor();
+  await p.screenshot({ path: `${OUT}desktop-08-staff-dashboard.png` });
   await p.goto(B + '/admin/tutor-answers'); await p.waitForLoadState('networkidle');
   await p.screenshot({ path: `${OUT}desktop-06-admin-tutor-answers.png` });
   await b.close();
