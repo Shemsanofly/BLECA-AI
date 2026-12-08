@@ -8,7 +8,7 @@ from sqlalchemy.pool import StaticPool
 
 from app.core import db as db_module
 from app.services import (assessment_service, certificate_service, mentoring_service,
-                          notification_service, results_service, review_service)
+                          notification_service, results_service, review_service, user_admin)
 
 
 def _id() -> str:
@@ -54,7 +54,7 @@ def database(monkeypatch):
             c.exec_driver_sql(statement)
     database = db_module.Database(engine)
     for module in (assessment_service, certificate_service, mentoring_service, notification_service,
-                   results_service, review_service):
+                   results_service, review_service, user_admin):
         monkeypatch.setattr(module, "get_db", lambda: database)
     return database
 
@@ -178,6 +178,28 @@ def test_completing_a_course_issues_a_certificate(database):
 def test_match_score_compares_expertise_with_interests_and_goals():
     assert mentoring_service.match_score(["Web development"], "get a data job", ["web", "data", "design"]) == 66.7
     assert mentoring_service.match_score(["art"], None, []) == 0.0
+
+
+def test_a_new_mentor_gets_a_profile_so_admins_can_match_learners_to_them(database):
+    admin = _person(database, "Admin", ("admin",))
+    learner = _person(database, "Amina")
+    mentor = _person(database, "Neema")
+
+    assert mentoring_service.mentor_suggestions(learner) == []
+    user_admin.assign_role(admin, mentor, "mentor")
+    [profile] = database.fetch_all("select * from mentor_profiles where user_id = :u", {"u": mentor})
+    assert (profile["capacity"], bool(profile["is_active"])) == (5, True)
+    assert [s["mentor_id"] for s in mentoring_service.mentor_suggestions(learner)] == [mentor]
+
+    # Assigning the role again never overwrites what the mentor has saved.
+    mentoring_service.save_mentor_profile(mentor, {"bio": "Web dev", "expertise": ["web"], "capacity": 2, "is_active": False})
+    user_admin.assign_role(admin, mentor, "mentor")
+    saved = mentoring_service.get_mentor_profile(mentor)
+    assert (saved["bio"], saved["expertise"], saved["capacity"], bool(saved["is_active"])) == ("Web dev", ["web"], 2, False)
+
+    # Other roles don't create one.
+    user_admin.assign_role(admin, learner, "instructor")
+    assert database.fetch_all("select user_id from mentor_profiles where user_id = :u", {"u": learner}) == []
 
 
 def test_mentoring_flow(database):

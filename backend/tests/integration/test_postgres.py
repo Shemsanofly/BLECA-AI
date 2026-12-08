@@ -95,7 +95,23 @@ def test_sign_in_stores_email_and_admin_search_escapes_wildcards(pg):
 
     admin = _person(pg["db"], "Admin", ("admin",))
     assert user_admin.assign_role(admin, uid, "mentor")["roles"] == ["mentor", "learner"]
+    [profile] = pg["db"].table("mentor_profiles").select("*").eq("user_id", uid).execute().data
+    assert (profile["expertise"], profile["capacity"], profile["is_active"]) == ([], 5, True)
     assert user_admin.remove_role(admin, uid, "mentor")["roles"] == ["learner"]
+
+
+def test_backfill_gives_existing_mentors_a_profile_and_keeps_saved_ones(pg):
+    from app import migrate
+    from app.services import mentoring_service as ms
+    db = pg["db"]
+    bare, saved = _person(db, "Bare", ("mentor",)), _person(db, "Saved", ("mentor",))
+    ms.save_mentor_profile(saved, {"bio": "Data", "expertise": ["data"], "capacity": 1, "is_active": False})
+    [backfill] = [m for m in migrate.discover() if m.version == "015_mentor_profiles_backfill"]
+    for _ in range(2):  # safe to re-run
+        db.execute(backfill.sql())
+    assert ms.get_mentor_profile(bare)["capacity"] == 5
+    kept = ms.get_mentor_profile(saved)
+    assert (kept["bio"], kept["expertise"], kept["capacity"], kept["is_active"]) == ("Data", ["data"], 1, False)
 
 
 # ---------- tutor citations (uuid[] columns) ----------

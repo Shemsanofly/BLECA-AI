@@ -44,6 +44,30 @@ test("an admin assigns a mentor, the mentor logs a session, and the learner sees
   await expect(page.getByText("Portfolio review")).toBeVisible();
 });
 
+test("the Mentees page tells a mentor when their saved profile keeps them out of matching", async ({ page }) => {
+  await logIn(page, "mentor");
+  await expect(page).toHaveURL(/\/dashboard$/);
+  await page.goto("/mentor");
+  const expertise = page.getByLabel("Expertise (comma separated)");
+  await expect(expertise).toHaveValue("web, javascript");
+  await expect(page.getByText(/Admins use it to match you/)).toHaveCount(0);
+
+  await expertise.fill("");
+  await expect(page.getByText(/Admins use it to match you/)).toHaveCount(0); // not until it's saved
+  await page.getByRole("button", { name: "Save profile" }).click();
+  await expect(page.getByText(/Admins use it to match you/)).toBeVisible();
+
+  await page.getByLabel("Available for new mentees").uncheck();
+  await page.getByRole("button", { name: "Save profile" }).click();
+  await expect(page.getByText(/Admins can't match new learners to you/)).toBeVisible();
+
+  await expertise.fill("web, javascript");
+  await page.getByLabel("Available for new mentees").check();
+  await page.getByRole("button", { name: "Save profile" }).click();
+  await expect(page.getByText("Profile saved")).toBeVisible();
+  await expect(page.getByText(/Admins (use it|can't match)/)).toHaveCount(0);
+});
+
 test("a learner opens their certificate and anyone can verify it", async ({ page, context }) => {
   await logIn(page, "learner");
   await expect(page).toHaveURL(/\/dashboard$/);

@@ -112,6 +112,8 @@ const en = {
   noMentorYet: "You don't have a mentor yet. An admin will match you with one.", mentees: "Mentees", myMentees: "My mentees",
   noMentees: "You have no mentees yet. An admin will assign learners to you.", mentorProfile: "Mentor profile",
   bio: "About you", expertise: "Expertise (comma separated)", capacity: "Maximum mentees", availableForMentees: "Available for new mentees",
+  mentorSetupHint: "Add your expertise and save your profile. Admins use it to match you with learners who share your interests.",
+  mentorHiddenHint: "Admins can't match new learners to you. Tick \"Available for new mentees\" and save your profile when you're ready.",
   saveProfile: "Save profile", profileSaved: "Profile saved", sessions: "Sessions", noSessions: "No sessions yet.",
   logSession: "Add session", sessionWhen: "Date and time", sessionNotes: "Notes (optional)", sessionAdded: "Session added",
   endMentorship: "End mentorship", endMentorshipConfirm: "End the mentorship between {mentor} and {learner}?", mentorshipEnded: "Mentorship ended",

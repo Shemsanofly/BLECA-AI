@@ -60,6 +60,8 @@ Notes on recent migrations:
   still-valid token quickly.
 - `014_faster_cosine.sql`: replaces `cosine_similarity` with a version that gives the same
   results about twice as fast. No data changes.
+- `015_mentor_profiles_backfill.sql`: gives each existing mentor a default profile (capacity 5,
+  open to new mentees) so they appear in mentor matching. Profiles already saved are not changed.
 
 New migrations should be safe to run twice (`if not exists`, `create or replace`) and
 add a check to `_ALREADY_APPLIED_CHECKS` in `backend/app/migrate.py`.

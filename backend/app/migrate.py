@@ -45,6 +45,9 @@ _ALREADY_APPLIED_CHECKS.update({
     "013_deleted_account_lookup": "select to_regclass('public.audit_log_deleted_accounts_idx') is not null",
     "014_faster_cosine": """select exists (select 1 from pg_proc where proname = 'cosine_similarity'
                             and prosrc like '%unnest(a, b)%')""",
+    "015_mentor_profiles_backfill": """select not exists (select 1 from user_roles r where r.role = 'mentor'
+                                       and not exists (select 1 from mentor_profiles p
+                                                       where p.user_id = r.user_id))""",
 })
 # Convention for new migrations: write them so they are safe to run twice ("if not exists",
 # "create or replace"), and add a check above. Then a migration someone applied by hand

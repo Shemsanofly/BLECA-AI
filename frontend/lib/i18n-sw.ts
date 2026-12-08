@@ -112,6 +112,8 @@ const sw: Dictionary = {
   noMentorYet: "Bado huna mshauri. Msimamizi atakuunganisha na mmoja.", mentees: "Wanafunzi wangu", myMentees: "Wanafunzi ninaowashauri",
   noMentees: "Bado huna wanafunzi. Msimamizi atakupangia wanafunzi.", mentorProfile: "Wasifu wa mshauri",
   bio: "Kukuhusu", expertise: "Utaalamu (tenganisha kwa koma)", capacity: "Idadi ya juu ya wanafunzi", availableForMentees: "Napatikana kwa wanafunzi wapya",
+  mentorSetupHint: "Ongeza utaalamu wako na uhifadhi wasifu wako. Wasimamizi huutumia kukuunganisha na wanafunzi wenye mapendeleo kama yako.",
+  mentorHiddenHint: "Wasimamizi hawawezi kukupangia wanafunzi wapya. Chagua \"Napatikana kwa wanafunzi wapya\" na uhifadhi wasifu wako ukiwa tayari.",
   saveProfile: "Hifadhi wasifu", profileSaved: "Wasifu umehifadhiwa", sessions: "Vikao", noSessions: "Bado hakuna vikao.",
   logSession: "Ongeza kikao", sessionWhen: "Tarehe na saa", sessionNotes: "Maelezo (si lazima)", sessionAdded: "Kikao kimeongezwa",
   endMentorship: "Maliza ushauri", endMentorshipConfirm: "Maliza ushauri kati ya {mentor} na {learner}?", mentorshipEnded: "Ushauri umemalizwa",

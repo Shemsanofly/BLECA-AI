@@ -63,6 +63,10 @@ def assign_role(actor_id: str, user_id: str, role: str) -> dict:
     profile = _profile(db, user_id)
     db.table("user_roles").upsert({"user_id": profile["id"], "role": role},
                                   on_conflict="user_id,role").execute()
+    if role == "mentor":
+        # Give a new mentor a default profile so they show up in matching straight away.
+        # Upserting only the key leaves a profile the mentor already saved untouched.
+        db.table("mentor_profiles").upsert({"user_id": profile["id"]}, on_conflict="user_id").execute()
     _audit(db, actor_id, "assign_role", profile["id"], role)
     return _with_roles(db, [profile])[0]
 
