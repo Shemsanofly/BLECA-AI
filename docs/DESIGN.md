@@ -77,7 +77,7 @@ keep at least 4.5:1 contrast on dark cards.
   and tablets.
 - Sign-in screens: form on the left, a quiet brand panel on wide screens.
 - Home page copy lives in `frontend/lib/landing-content.ts` (English) and `landing-content-sw.ts`
-  (Kiswahili, loaded on demand) to keep the page within its 135 kB JavaScript budget. The team
+  (Kiswahili, loaded on demand) to keep the page within its 168 kB JavaScript budget. The team
   section renders only from `frontend/lib/team.ts`; add real people there, never placeholders.
 
 ## Motion and accessibility

@@ -10,7 +10,7 @@ BLECA AI has three parts that the project owns and three managed services it dep
 
 | Part | Technology | Responsibility |
 |---|---|---|
-| Web app | Next.js 15 (App Router), React 19, TypeScript, Tailwind | All screens, English and Kiswahili text (Kiswahili loaded on demand), service worker for offline pages, security headers including a Content-Security-Policy |
+| Web app | Next.js 16 (App Router), React 19, TypeScript, Tailwind | All screens, English and Kiswahili text (Kiswahili loaded on demand), service worker for offline pages, security headers including a Content-Security-Policy |
 | API | FastAPI on Python 3.12, SQLAlchemy 2 Core with a small query layer (`backend/app/core/db.py`) | Every read and write of application data, role checks, AI orchestration, background indexing of course PDFs |
 | Database schema | PostgreSQL, SQL migrations `sql/001` to `sql/014` | Application data, SQL functions for retrieval (`match_material_chunks`, `cosine_similarity`) |
 | Supabase Auth (managed) | JWT access tokens | Sign-up, sign-in, password reset |

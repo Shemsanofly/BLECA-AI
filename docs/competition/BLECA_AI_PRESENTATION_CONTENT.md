@@ -157,7 +157,7 @@ Rules for whoever builds the deck:
 
 **Bullets**
 
-- Web app: Next.js 15, React 19, installable on phones, offline pages
+- Web app: Next.js 16, React 19, installable on phones, offline pages
 - API: FastAPI (Python 3.12) on PostgreSQL, migrations on every deploy
 - Sign-in and private PDF storage: Supabase
 - AI: Gemini 2.5 Flash for text, Gemini embeddings for search

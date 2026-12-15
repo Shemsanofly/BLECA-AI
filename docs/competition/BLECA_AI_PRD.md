@@ -247,8 +247,8 @@ Budgets enforced in CI (measured values are in `docs/competition/evidence/`):
 
 | Budget | Limit | Measured 2026-12-07 (local production build, mock API) |
 | --- | --- | --- |
-| First-load JavaScript, public pages | 135 kB gzipped | Landing 134.7 kB |
-| First-load JavaScript, signed-in pages | 170 kB gzipped (course editor 180 kB, sign-in pages 160 kB) | Tutor 168.6 kB |
+| First-load JavaScript, public pages | 168 kB gzipped | Landing 166.0 kB (2026-12-15, after the Next.js 16 upgrade) |
+| First-load JavaScript, signed-in pages | 200 kB gzipped (course editor 210 kB, sign-in pages 190 kB) | Tutor 197.6 kB (2026-12-15, after the Next.js 16 upgrade) |
 | Lighthouse performance score (simulated mid-range phone, slow 4G) | at least 0.9 | Landing 1.0, tutor 0.99 |
 | Largest contentful paint | at most 2,500 ms | Landing 633 ms, lesson 1,233 ms |
 | Total blocking time | at most 300 ms | Tutor 105 ms |

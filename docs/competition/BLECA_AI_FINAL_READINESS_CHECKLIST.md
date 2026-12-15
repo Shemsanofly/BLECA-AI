@@ -24,7 +24,7 @@ accounts' password is shown in the demo only; do not put it in slides or documen
 - [x] Backend: 412 tests pass, including PostgreSQL integration tests.
 - [x] Frontend: 78 Playwright runs pass (desktop and mobile, 6 Lighthouse budgets); axe in light and
       dark themes; CSP violation check on every test; lint and typecheck clean; bundle budgets met
-      (landing 134.7 of 135 kB, tutor 168.6 of 170 kB).
+      (landing 166.0 of 168 kB, tutor 197.6 of 200 kB, on Next.js 16).
 - [x] Security fixes F1, F2, F3, F5, F8 (partial) and the missing-subject token, each with tests.
 - [x] Dependency scans clean: npm audit (production) 0, pip-audit none known; no secrets in git
       history.

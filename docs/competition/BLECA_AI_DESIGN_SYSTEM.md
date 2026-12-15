@@ -283,7 +283,7 @@ of it.
 | --- | --- | --- |
 | Purple and blue gradients, neon accents | Generic AI-product look; competes with the evidence for attention | None. The few gradients are soft warm fades (for example `sun-50` to white on certificate cards, a fade behind the tutor input, the route line on the landing page) |
 | Glassmorphism (frosted translucent cards as a style) | Lowers text contrast; costly on low-end phones | Not used as a card style. Blur is used functionally on sticky headers, bottom navigation and modal backdrops so text stays readable over scrolled content; one small translucent note sits on the sign-in brand panel |
-| Decorative 3D, animated hero illustrations | No information; adds weight to a 135 kB budget | Rejected in the design spec (idea 7) |
+| Decorative 3D, animated hero illustrations | No information; adds weight to a 168 kB budget | Rejected in the design spec (idea 7) |
 | Stock photos of people | Implies users or endorsements we do not have | Generated course covers and the route motif instead |
 | Colour as the only signal | Fails colour-blind users | Dots, icons, numbers and words everywhere |
 | Hard-coded hex in components | Breaks dark mode | Limited to the cases in section 3.7 |

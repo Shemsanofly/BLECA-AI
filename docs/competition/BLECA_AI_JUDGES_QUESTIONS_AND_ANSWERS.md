@@ -1,7 +1,8 @@
 # BLECA AI: judges' questions and answers
 
 Likely questions from judges, with short, honest answers. Every number here comes from the
-repository or from measurements saved in `docs/competition/evidence/` (2026-12-07).
+repository or from measurements saved in `docs/competition/evidence/` (2026-12-07; page
+JavaScript sizes re-measured 2026-12-15 after the Next.js 16 upgrade).
 
 How to use these answers:
 
@@ -287,7 +288,7 @@ approved before the tutor uses them, although today staff can approve their own 
 
 **Q35. Walk us through the architecture.**
 
-A Next.js 15 web app (React 19, TypeScript), installable on a phone, hosted on Vercel. A FastAPI
+A Next.js 16 web app (React 19, TypeScript), installable on a phone, hosted on Vercel. A FastAPI
 service in Python 3.12 on Render, on PostgreSQL. Supabase handles sign-in and private PDF
 storage. Google Gemini provides text and embeddings. Four AI agents (profile, roadmap, tutor,
 grading) return structured proposals that the service checks before saving.
@@ -362,7 +363,7 @@ AI speed and cost is part of the evaluation in Q13.
 **Q45. Will it work on a cheap phone with slow data?**
 
 We designed for it but have not tested on real devices or real 3G networks. The home page's
-JavaScript is 134.7 kB against a 135 kB budget, and the tutor page 168.6 kB against 170 kB,
+JavaScript is 166.0 kB against a 168 kB budget, and the tutor page 197.6 kB against 200 kB,
 enforced in CI. Recently visited pages open without a connection. Testing on real phones and
 networks is part of the pilot.
 
@@ -576,7 +577,8 @@ needs Node.js 20, and once installed it runs without any cloud services. [TEAM: 
 **Q70. Where is the evidence for your numbers?**
 
 Load-test output is in `docs/competition/evidence/loadtest/`, Lighthouse results in
-`docs/competition/evidence/lighthouse_2026-12-07.txt`, and screenshots in
+`docs/competition/evidence/lighthouse_2026-12-07.txt`, page JavaScript sizes in
+`docs/competition/evidence/frontend_next16_2026-12-15.txt`, and screenshots in
 `docs/competition/screenshots/`. The test counts come from the CI runs. The test conditions
 (one 4-core machine, synthetic data, no AI calls) are written alongside the numbers.
 

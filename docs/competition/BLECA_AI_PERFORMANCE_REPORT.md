@@ -1,8 +1,10 @@
 # BLECA AI: performance report
 
-Date: 2026-12-07. All figures were measured on that date on one machine. Raw output for the API
-load tests is in `docs/competition/evidence/loadtest/` and for Lighthouse in
-`docs/competition/evidence/lighthouse_2026-12-07.txt`. Each table names its source file.
+Date: 2026-12-07. All figures were measured on that date on one machine, except the JavaScript
+budgets in section 2.7, which were re-measured on 2026-12-15 after the Next.js 16 upgrade. Raw
+output for the API load tests is in `docs/competition/evidence/loadtest/`, for Lighthouse in
+`docs/competition/evidence/lighthouse_2026-12-07.txt` and for the 2026-12-15 front-end run in
+`docs/competition/evidence/frontend_next16_2026-12-15.txt`. Each table names its source file.
 
 **Not measured:** AI answer latency and cost (no Gemini key in the test environment);
 behaviour on real 3G networks and real devices; latency to the hosted services (Supabase,
@@ -175,18 +177,30 @@ CI: score at least 0.9, LCP at most 2500 ms, TBT at most 300 ms, CLS at most 0.1
 
 The same run: 78 Playwright tests passed (desktop, mobile and Lighthouse projects).
 
+Lighthouse was run again on 2026-12-15 after the Next.js 16 upgrade, on a different machine. All
+six pages scored 1.0, with LCP between 619 ms and 1,102 ms, and 81 Playwright tests passed
+(`docs/competition/evidence/frontend_next16_2026-12-15.txt`).
+
 ### 2.7 Front end: JavaScript budgets
 
 `frontend/scripts/check-bundle-size.mjs` (run in CI as `npm run check:bundle`) fails the build
 if any page's first-load JavaScript, gzipped, goes over its budget. Code loaded later (for
 example Kiswahili strings, the evidence trail component, the Markdown editor) is not counted.
 
-| Page group | Budget | Measured 2026-12-07 |
+Source: `docs/competition/evidence/frontend_next16_2026-12-15.txt`.
+
+| Page group | Budget | Measured 2026-12-15 |
 |---|---|---|
-| Public pages (landing, verify, privacy, offline) | 135 kB | Landing 134.7 kB |
-| Sign-in pages | 160 kB | Within budget |
-| Course editor | 180 kB | Within budget |
-| Other signed-in pages | 170 kB | AI tutor 168.6 kB |
+| Public pages (landing, verify, privacy, offline) | 168 kB | Landing 166.0 kB |
+| Sign-in pages | 190 kB | Largest 187.5 kB |
+| Course editor | 210 kB | 203.4 kB |
+| Other signed-in pages | 200 kB | AI tutor 197.6 kB |
+
+The budgets were raised with the upgrade from Next.js 15 to Next.js 16 on 2026-12-15. Next.js 16
+sends about 30 kB more framework code to every page (the scripts all pages share went from
+100.5 kB to 129.8 kB for the same application code), so each budget went up by about that much.
+Before the upgrade the budgets were 135, 160, 180 and 170 kB, and the landing page measured
+134.7 kB and the tutor page 168.6 kB on 2026-12-07.
 
 All pages were within budget. The landing page and the tutor page are close to their limits,
 so any addition to them needs to be loaded lazily or offset.
@@ -232,6 +246,6 @@ so any addition to them needs to be loaded lazily or offset.
 | 4 | Move rate limits and AI budgets to a shared store when running more than one process or instance | Limits stay correct with several workers | Limits are held in process memory today |
 | 5 | Measure AI latency and cost with the evaluation plan (time to first text, total time, tokens per answer) | First real numbers for the slowest user-facing path | Not measured today |
 | 6 | Re-run the load test from a separate machine against a staging deployment, with think time and a write mix | Realistic capacity figures | Current runs are same-box and read-only |
-| 7 | Keep static assets on the CDN (Vercel already does this) and watch the landing and tutor bundle budgets | Keeps first load fast on phones | Landing 134.7 of 135 kB; tutor 168.6 of 170 kB |
+| 7 | Keep static assets on the CDN (Vercel already does this) and watch the landing and tutor bundle budgets | Keeps first load fast on phones | Landing 166.0 of 168 kB; tutor 197.6 of 200 kB |
 | 8 | Point external uptime monitors at `/health`, not `/health/ready`; the readiness check opens a new database connection each time | Avoids load from monitoring | `backend/app/api/routes/health.py` |
 | 9 | Save raw output for every benchmark in the evidence folder, including the retrieval benchmark script | Makes results repeatable and checkable | Retrieval raw output missing today |

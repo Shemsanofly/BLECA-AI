@@ -1,0 +1,54 @@
+Front end after the Next.js 16 upgrade (commit c3eec41), 2026-12-15.
+Local production build (Next.js 16.5.1, Turbopack), mock API, in a cloud container
+(not the machine used for the 2026-12-07 measurements).
+
+First-load JavaScript per page, gzipped (frontend/scripts/check-bundle-size.mjs):
+✓ /                                     166.0 kB  / 168 kB
+✓ /account                              191.3 kB  / 200 kB
+✓ /admin                                192.2 kB  / 200 kB
+✓ /admin/certificates                   190.8 kB  / 200 kB
+✓ /admin/courses                        203.4 kB  / 210 kB
+✓ /admin/courses/[courseId]/analytics   193.0 kB  / 200 kB
+✓ /admin/courses/[courseId]/preview     194.2 kB  / 200 kB
+✓ /admin/mentoring                      191.4 kB  / 200 kB
+✓ /admin/reviews                        190.5 kB  / 200 kB
+✓ /admin/reviews/[attemptId]            191.3 kB  / 200 kB
+✓ /admin/tutor-answers                  191.9 kB  / 200 kB
+✓ /assessment                           192.8 kB  / 200 kB
+✓ /certificates/[code]                  190.7 kB  / 200 kB
+✓ /courses                              192.4 kB  / 200 kB
+✓ /courses/[courseId]                   194.3 kB  / 200 kB
+✓ /courses/[courseId]/assessment        192.9 kB  / 200 kB
+✓ /dashboard                            195.2 kB  / 200 kB
+✓ /forgot-password                      186.5 kB  / 190 kB
+✓ /login                                187.5 kB  / 190 kB
+✓ /mentor                               191.5 kB  / 200 kB
+✓ /offline                              158.4 kB  / 168 kB
+✓ /onboarding                           191.1 kB  / 200 kB
+✓ /privacy                              159.9 kB  / 168 kB
+✓ /reset-password                       187.5 kB  / 190 kB
+✓ /results                              190.8 kB  / 200 kB
+✓ /roadmap                              191.0 kB  / 200 kB
+✓ /signup                               187.3 kB  / 190 kB
+✓ /tutor                                197.6 kB  / 200 kB
+✓ /verify                               158.7 kB  / 168 kB
+✓ /verify/[code]                        160.2 kB  / 168 kB
+
+All 30 pages are within their JavaScript budgets.
+
+Why the budgets changed: Next.js 16 sends about 30 kB more framework code (gzipped) to
+every page than Next.js 15 did. The scripts every page shares measured 100.5 kB on
+Next.js 15.5.29 and 129.8 kB on Next.js 16.5.1 for the same application code. Each budget
+was raised by about that much: public pages 135 to 168 kB, sign-in pages 160 to 190 kB,
+course editor 180 to 210 kB, other signed-in pages 170 to 200 kB.
+
+Lighthouse (e2e/lighthouse.spec.ts, simulated mid-range phone on slow 4G), same build:
+landing page: score 1, LCP 619 ms, TBT 7 ms, CLS 0
+log in: score 1, LCP 675 ms, TBT 0 ms, CLS 0
+certificate check: score 1, LCP 628 ms, TBT 0 ms, CLS 0
+dashboard: score 1, LCP 996 ms, TBT 34 ms, CLS 0
+course lesson: score 1, LCP 1102 ms, TBT 31 ms, CLS 0
+AI tutor: score 1, LCP 992 ms, TBT 1 ms, CLS 0.017
+Lighthouse budgets are unchanged (score at least 0.9, LCP at most 2500 ms, TBT at most
+300 ms, CLS at most 0.1).
+Playwright: 81 passed (desktop, mobile, lighthouse projects)
