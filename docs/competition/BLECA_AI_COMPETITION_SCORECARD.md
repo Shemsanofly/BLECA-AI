@@ -114,8 +114,9 @@ screen-reader pass; native Kiswahili review of all copy.
 
 ### 2.6 Engineering quality, testing and security: 8 to 9 of 10
 
-**Evidence.** 412 backend tests pass (366 before), including PostgreSQL integration tests;
-78 Playwright runs pass (desktop and mobile, 10 spec files, 6 Lighthouse page budgets), with a CSP
+**Evidence.** 414 backend tests pass (366 before), including PostgreSQL integration tests;
+81 Playwright runs pass (desktop and mobile, 10 spec files, 6 Lighthouse page budgets; both counts
+re-run on 2026-12-15), with a CSP
 violation check on every test; lint and typecheck clean; bundle budgets in CI
 (`.github/workflows/ci.yml`). Security review on 2026-12-07: no Critical or High findings; npm audit
 0 vulnerabilities in production dependencies; pip-audit none known; no secrets found in git history.

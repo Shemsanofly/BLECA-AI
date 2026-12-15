@@ -52,3 +52,5 @@ AI tutor: score 1, LCP 992 ms, TBT 1 ms, CLS 0.017
 Lighthouse budgets are unchanged (score at least 0.9, LCP at most 2500 ms, TBT at most
 300 ms, CLS at most 0.1).
 Playwright: 81 passed (desktop, mobile, lighthouse projects)
+
+Backend, same day: 414 passed (pytest, PostgreSQL integration tests included).

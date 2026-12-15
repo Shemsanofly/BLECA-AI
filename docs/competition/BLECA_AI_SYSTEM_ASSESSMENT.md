@@ -55,7 +55,8 @@ and this document does not claim any.
 Test totals on 2026-12-07: 412 backend tests pass (366 at the start of the session), including
 PostgreSQL integration tests. Playwright: 78 runs pass across desktop and mobile projects in 10
 spec files plus 6 Lighthouse page budgets. Lint and typecheck are clean. Bundle budgets are
-enforced in CI.
+enforced in CI. Re-run on 2026-12-15 after later changes: 414 backend tests and 81 Playwright
+runs pass.
 
 ### Planned, not built
 

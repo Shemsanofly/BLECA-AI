@@ -324,7 +324,7 @@ fresh database twice on every change, and a health endpoint reports any pending 
 
 **Q40. How do you know it works?**
 
-412 backend tests pass, including PostgreSQL integration tests. 78 Playwright browser test runs
+414 backend tests pass, including PostgreSQL integration tests. 81 Playwright browser test runs
 pass on desktop and mobile, with accessibility checks in light and dark themes and a check for
 security-policy violations on every test. CI also runs lint, type checks, dependency audits,
 Lighthouse checks and page-size budgets.

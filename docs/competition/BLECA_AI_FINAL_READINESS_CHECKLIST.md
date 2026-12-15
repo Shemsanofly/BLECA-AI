@@ -21,10 +21,11 @@ accounts' password is shown in the demo only; do not put it in slides or documen
       banner text; the mock's reset endpoint answers (checked 2026-12-07 on a different port).
 - [x] Landing page rebuilt (problem, how it works, evidence loop with labelled samples, under the
       hood, facts, Today vs Planned, CTA, footer naming BLECA SMARTLABS).
-- [x] Backend: 412 tests pass, including PostgreSQL integration tests.
-- [x] Frontend: 78 Playwright runs pass (desktop and mobile, 6 Lighthouse budgets); axe in light and
-      dark themes; CSP violation check on every test; lint and typecheck clean; bundle budgets met
-      (landing 166.0 of 168 kB, tutor 197.6 of 200 kB, on Next.js 16).
+- [x] Backend: 414 tests pass, including PostgreSQL integration tests (re-run 2026-12-15).
+- [x] Frontend: 81 Playwright runs pass (re-run 2026-12-15; desktop and mobile, 6 Lighthouse
+      budgets); axe in light and dark themes; CSP violation check on every test; lint and
+      typecheck clean; bundle budgets met (landing 166.0 of 168 kB, tutor 197.6 of 200 kB, on
+      Next.js 16).
 - [x] Security fixes F1, F2, F3, F5, F8 (partial) and the missing-subject token, each with tests.
 - [x] Dependency scans clean: npm audit (production) 0, pip-audit none known; no secrets in git
       history.

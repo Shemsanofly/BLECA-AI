@@ -29,7 +29,7 @@ improves. It works in English and Kiswahili, on a phone.
 | English and Kiswahili on every page (Kiswahili not yet reviewed by a native speaker) | frontend/lib/i18n-sw.ts |
 | The tutor only uses excerpts with relevance 0.45 or higher, from approved materials in the learner's enrolled courses | backend tutor agent |
 | An answer is labelled "From course materials" only if it cites an excerpt the system actually supplied; otherwise "General guidance" | backend tutor agent |
-| 412 backend tests and 78 browser test runs pass; accessibility checks in light and dark themes | CI |
+| 414 backend tests and 81 browser test runs pass; accessibility checks in light and dark themes | CI |
 | No Critical or High security findings in the 2026-12-07 review; two Medium findings fixed | security review |
 | After the data-layer fix, one API worker on a 4-core test machine served 176.6 requests a second at one concurrent user (95th percentile 13 ms), up from 62.5 | docs/competition/evidence/loadtest/ |
 | Lighthouse performance score 1.0 on the home page, 0.99 on the AI tutor page (local production build) | docs/competition/evidence/lighthouse_2026-12-07.txt |
@@ -141,7 +141,7 @@ who asks gets a sourced answer.
 
 It works in English and Kiswahili, on a phone, with recently visited pages available offline.
 Learners also get quizzes, mentors, and certificates that anyone can verify online. It's a
-working MVP with 412 backend tests and 78 browser test runs. A security review found no
+working MVP with 414 backend tests and 81 browser test runs. A security review found no
 critical or high issues. We have not yet measured the tutor's accuracy, and we have not run a
 pilot. Measuring both is our next step.
 
@@ -225,7 +225,7 @@ propose, and the system checks and saves. Learner text and course files are trea
 never as instructions. AI grades are capped at each question's points, and people review what
 the AI can't mark.
 
-Every change runs 412 backend tests and 78 browser test runs, including accessibility checks.
+Every change runs 414 backend tests and 81 browser test runs, including accessibility checks.
 Our latest security review found no critical or high issues, and we fixed the two medium
 ones, with tests.
 In our load test, one fix to how we read data took one API worker from 62 to 176 requests a
@@ -419,7 +419,7 @@ delete their account themselves.
 
 > **On screen:** performance slide.
 
-Every change runs 412 backend tests and 78 browser test runs, with accessibility checks in
+Every change runs 414 backend tests and 81 browser test runs, with accessibility checks in
 light and dark themes. Our latest security review found no critical or high issues. We fixed
 the two medium ones.
 
