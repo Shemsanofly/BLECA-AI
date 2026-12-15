@@ -29,7 +29,7 @@ function useLanding(): LandingCopy {
 }
 
 export default function Home() {
-  // Signed-in visitors never see this page: the middleware sends them to the dashboard.
+  // Signed-in visitors never see this page: the proxy (proxy.ts) sends them to the dashboard.
   // Not loading the Supabase client here keeps the first page light on slow connections.
   const { t } = useT();
   const c = useLanding();

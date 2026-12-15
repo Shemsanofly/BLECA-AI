@@ -222,7 +222,7 @@ without their name. The last remaining admin cannot delete their account.
   frontend error reports (20 a minute per address), data downloads (5 an hour per person).
 - CI fails if production dependencies have a known high or critical vulnerability
   (`npm audit`, `pip-audit`). Dependabot proposes updates weekly.
-- The frontend runs on Next.js 15.5 and React 19. Next.js 14 is no longer patched;
+- The frontend runs on Next.js 16.5 and React 19. Next.js 14 is no longer patched;
   14.2.35 had a critical remote-code-execution advisory in its image optimiser.
 
 **Error reporting.** Set `SENTRY_DSN` on the backend to send errors to Sentry or to

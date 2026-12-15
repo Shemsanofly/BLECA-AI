@@ -42,7 +42,8 @@ const securityHeaders = [
   { key: "Strict-Transport-Security", value: "max-age=31536000; includeSubDomains" },
 ];
 
-export default {
+/** @type {import("next").NextConfig} */
+const nextConfig = {
   reactStrictMode: true,
   // The offline demo builds into its own folder, so it never replaces a real build.
   distDir: process.env.NEXT_DIST_DIR || ".next",
@@ -53,3 +54,5 @@ export default {
     return [{ source: "/:path*", headers: securityHeaders }];
   },
 };
+
+export default nextConfig;

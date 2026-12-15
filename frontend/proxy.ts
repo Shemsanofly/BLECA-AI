@@ -17,7 +17,7 @@ const matches = (path: string, prefixes: string[]) =>
  * This is a navigation convenience, not the security boundary: the API verifies the
  * token and the user's roles on every request.
  */
-export async function middleware(request: NextRequest) {
+export async function proxy(request: NextRequest) {
   let response = NextResponse.next({ request });
   const supabase = createServerClient(
     process.env.NEXT_PUBLIC_SUPABASE_URL!,

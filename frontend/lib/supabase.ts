@@ -1,6 +1,6 @@
 import { GoTrueClient } from "@supabase/auth-js";
 // Not part of @supabase/ssr's public index, but it is what createBrowserClient itself uses:
-// it keeps the session in the same cookies the middleware (createServerClient) reads.
+// it keeps the session in the same cookies the proxy (proxy.ts, createServerClient) reads.
 import { createStorageFromOptions } from "@supabase/ssr/dist/module/cookies";
 
 /**
